@@ -314,9 +314,9 @@ function beep(freq=880, ms=150, vol=0.25){
 }
 function buzz(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
 // ---------- Voice packs (Nick, Josh, ...) with device-voice fallback ----------
-// Each pack is one bundled file beside index.html: voice-pack.json (Nick), voice-pack-josh.json (Josh), ...
+// Each pack is one bundled file beside index.html: voice-pack-nick.json, voice-pack-josh.json, voice-pack-peter.json
 // Every sentence the app speaks maps to one clip id; "Score 85" is built from the "score" clip + the "n85" clip.
-const PACK_FILES = ['voice-pack.json', 'voice-pack-josh.json', 'voice-pack-peter.json'];
+const PACK_FILES = ['voice-pack-nick.json', 'voice-pack-josh.json', 'voice-pack-peter.json'];
 let PACKS = {}, VOICE = null, voiceChoice = null;
 try { voiceChoice = localStorage.getItem('nxtplay-plb-voice'); } catch(e){}
 const slug = t => t.toLowerCase().replace(/&/g,' and ').replace(/['’"“”]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80);
@@ -346,7 +346,7 @@ async function loadVoiceManifest(){
   PACKS = {};
   for (const file of PACK_FILES){
     try { const r = await fetch(file, {cache:'no-cache'}); if (!r.ok) continue; const m = await r.json();
-          const fallback = file === 'voice-pack.json' ? 'Nick' : file.replace('voice-pack-','').replace('.json','').replace(/^./, c => c.toUpperCase());
+          const fallback = file.replace('voice-pack-','').replace('.json','').replace(/^./, c => c.toUpperCase());
           const name = m.voice || fallback;
           PACKS[name] = {name, file, bundle: m.clips || {}, ids: new Set(Object.keys(m.clips || {})), bufs: {}}; } catch(e){}
   }
@@ -413,7 +413,7 @@ async function say(text){
 function renderVoiceInfo(){
   const el = $('voiceInfo'); if (!el) return;
   const names = Object.keys(PACKS);
-  if (!names.length){ el.innerHTML = 'Voice: phone voice. Add voice-pack.json beside this page to use Nick\'s voice.'; return; }
+  if (!names.length){ el.innerHTML = 'Voice: phone voice. Add voice-pack-nick.json beside this page to use Nick\'s voice.'; return; }
   const cur = VOICE ? VOICE.name : 'device';
   el.innerHTML = `<div style="margin-bottom:6px">Coach voice</div><div class="seg voice-seg">` +
     names.map(n => `<button data-voice="${n}" class="${cur===n?'on':''}">${n}</button>`).join('') +
@@ -1069,7 +1069,7 @@ const KICK_TYPES = {
 const STAGES = {
   balance:{name:'Balance Kick', short:'1. Stationary', desc:'Already balanced on your plant leg, kick without stepping. Pure balance through the kick.'},
   step:   {name:'One-Step Kick', short:'2. One step', desc:'One step onto your plant leg, then kick. Adds a controlled landing.'},
-  run:    {name:'Kick on the Run', short:'3. On the run', desc:'Three-step run-in, plant and kick. The full game-day action.'}
+  run:    {name:'Kick on the Run', short:'3. On the run', desc:'Run in from at least three steps back, plant and kick. The full game-day action.'}
 };
 const STAGE_ORDER = ['balance','step','run'];
 const KICK_CUE = 2.5;   // fallback cue time if no lift data (normally the cue follows the detected lift)
@@ -1089,7 +1089,7 @@ function modeInfo(mode, stage){
   const steps = {
     balance:[`Balance on your plant leg, kicking leg pulled back${b?', footy held out in front':''}`, `On "Kick", ${kickBase.charAt(0).toLowerCase()+kickBase.slice(1)}, without putting your foot down${smartNote}`, 'Stay balanced on the plant leg for a second after the kick', b ? 'Put your foot down and collect the ball' : 'Put your foot down and relax'],
     step:   [`Stand one big step behind your spot${b?', holding the footy':''}`, 'On "Go", step forward onto your plant leg', kickTxt, 'Stay balanced on the plant leg for a second, then step on'],
-    run:    [`Start three steps back${b?', holding the footy':''}`, 'On "Go", take three steps in and plant', kickTxt, 'Stay balanced on the plant leg for a second, then run on']
+    run:    [`Start at least three steps back${b?', holding the footy':''}`, 'On "Go", run in and plant', kickTxt, 'Stay balanced on the plant leg for a second, then run on']
   }[stage];
   const measures = {
     balance:['Balance before the kick: tilt and wobble','Recoil: how quickly you re-settle after the kick','Hip dip: whether your hips sink as you kick'],
@@ -1104,16 +1104,16 @@ function modeInfo(mode, stage){
   return {
     name:T.name, stageName:St.name, level:T.level, tag:T.tag, what:T.what, tip:T.tip, steps, measures, mistakes,
     intro:`${T.name}, ${St.name}. ` + steps.slice(0,3).join('. ') + '.',
-    cue: stage==='balance' ? 'Get ready to lift, then kick when you hear Kick.' : stage==='step' ? 'Get ready: one step, plant, kick, and stick it.' : 'Get ready: three steps, plant, kick, and stick it.',
+    cue: stage==='balance' ? 'Get ready to lift, then kick when you hear Kick.' : stage==='step' ? 'Get ready: one step, plant, kick, and stick it.' : 'Get ready: run in, plant, kick, and stick it.',
     short:'Get ready.', go: stage==='balance' ? 'Lift' : 'Go',
-    hold: stage==='balance' ? 'Balance, kick on the cue, stay balanced a second' : stage==='step' ? 'One step, plant, kick, stick it, step on' : 'Three steps, plant, kick, stick it, run on'
+    hold: stage==='balance' ? 'Balance, kick on the cue, stay balanced a second' : stage==='step' ? 'One step, plant, kick, stick it, step on' : 'Run in, plant, kick, stick it, run on'
   };
 }
 function analysisKind(mode, stage){ return mode==='statue' ? 'statue' : (isKick(mode) && stage==='balance') ? 'balkick' : 'plant'; }
 function windowFor(mode, stage, level){
   if (mode==='statue') return LEVELS[level].hold + 1.0;
   if (mode==='plant') return 3.2;
-  return {balance:4.4, step:3.2, run:4.0}[stage] + (KICK_TYPES[mode].ball ? 0.3 : 0);
+  return {balance:4.4, step:3.2, run:5.0}[stage] + (KICK_TYPES[mode].ball ? 0.3 : 0);
 }
 function demoPhase(mode, stage){ return mode==='statue' ? 'statue' : mode==='plant' ? 'plant' : {balance:'kickbal', step:'plant', run:'run'}[stage]; }
 
