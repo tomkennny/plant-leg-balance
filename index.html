@@ -116,6 +116,9 @@
   @keyframes flash{0%{background:rgba(47,191,113,.35)}100%{background:var(--card)}}
   .hidden-empty:empty{display:none}
   #liveTip{text-align:center;font-size:15px;color:var(--quiet);margin-top:4px;min-height:20px}
+  .ver-switch{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:18px 0 0;font-size:12px;color:var(--quiet)}
+  .ver-switch a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:99px;border:1px solid var(--line)}
+  .ver-switch a.on{color:#04130b;background:var(--acc);border-color:var(--acc);font-weight:700}
 </style>
 </head>
 <body>
@@ -172,6 +175,12 @@
   <div id="awakeInfo" class="note" style="margin-top:10px;text-align:center"></div>
   <div id="voiceInfo" class="note" style="margin-top:6px;text-align:center"></div>
   <div id="sensorWarn" class="card warnbox hidden" style="margin-top:12px"></div>
+<nav class="ver-switch" aria-label="App versions">
+  <span>Version:</span>
+  <a href="index.html" data-v="orig" class="on">Original</a>
+  <a href="concept-a.html" data-v="a">Concept A</a>
+  <a href="concept-b.html" data-v="b">Concept B</a>
+</nav>
 </section>
 
 <!-- ONBOARDING -->
