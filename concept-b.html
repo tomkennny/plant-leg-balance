@@ -124,11 +124,16 @@
   .nxt-back{display:none;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--acc);text-decoration:none;margin:0 0 6px;padding:6px 0;min-height:32px}
   body.in-nxtplay .nxt-back{display:inline-flex}
   body.in-nxtplay .ver-switch{display:none}
+  /* demo-only controls are hidden on the live NXTplay site (add ?demo to the address to bring them back) */
+  body.in-nxtplay:not(.demo-on) #demoBtn, body.in-nxtplay:not(.demo-on) .testall-row{display:none}
   body.in-nxtplay:has(#live:not(.hidden)) .nxt-back{visibility:hidden}
+  .footrow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;margin-top:6px;font-size:12px;color:var(--quiet)}
+  .footrow .bar{grid-column:1/-1;margin-top:2px;height:8px}
+  .footrow b{color:var(--ink)} .footrow.cur span{color:var(--ink);font-weight:600}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#0B0F14;--card:#131A23;--line:#222A35;--ink:#F5F7FA;--quiet:#A3AEBD;--acc:#D7FF3A;--warn:#FF8A5B;--bad:#FF8A5B;--blue:#7CC4FF;--ok:#D7FF3A;--well:#1A222D;--onacc:#0B0F14}
+  :root{--bg:#000000;--card:#121417;--line:#23262B;--ink:#FFFFFF;--quiet:#9AA3AE;--acc:#4A9BFF;--warn:#FFB067;--bad:#FF8A80;--blue:#4A9BFF;--ok:#3DDC84;--well:#0A1A2E;--onacc:#00122B}
   body{font-family:Inter,system-ui,sans-serif;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
   h1,h2,.onb-card h2,.setdone,.big{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;letter-spacing:-.01em}
   h1{font-size:28px} h2{font-size:20px}
@@ -154,12 +159,12 @@
   .swap-btn{background:transparent;border:1px solid var(--line);border-radius:99px}
   .icon-btn svg{background:transparent;border:1px solid var(--line)}
   .icon-btn.on svg{border-color:var(--acc)}
-  .pass{color:var(--acc)} .fail{color:var(--warn)}
+  .pass{color:var(--ok)} .fail{color:var(--warn)}
   .plantnote{color:var(--acc)}
   .dots i.on{background:var(--acc);width:28px;border-radius:4px}
   details.section .sec-title{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--quiet)}
   ol.steps li.now{color:var(--acc)}
-  @keyframes flash{0%{background:rgba(215,255,58,.25)}100%{background:var(--card)}}
+  @keyframes flash{0%{background:rgba(74,155,255,.3)}100%{background:var(--card)}}
   #progress{display:none}
   /* hero: mission ring */
   .hero{margin:4px 0 16px;display:flex;flex-direction:column;gap:14px}
@@ -171,8 +176,11 @@
   .hero .ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
   .hero .ring .lv{font-size:10.5px;font-weight:700;color:var(--quiet);letter-spacing:.12em}
   .hero .ring .num{font-family:'Bricolage Grotesque',sans-serif;font-size:40px;font-weight:800;line-height:1}
-  .hero .ring .num span{font-size:20px;color:#6F7B8B}
+  .hero .ring .num span{font-size:20px;color:#8A939E}
   .hero .goal{font-size:14px;color:var(--quiet);line-height:1.45} .hero .goal b{color:var(--ink);display:block;font-size:16px;margin-bottom:2px}
+  .hero .feet{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap} .hero .feet span{border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700;color:var(--quiet)}
+  .hero .feet span.cur{border-color:var(--acc);color:var(--ink)}
+  .hero .swapnote{border:1px solid var(--acc);border-radius:18px;padding:10px 14px;font-size:14px;font-weight:700;color:var(--acc)}
   .ver-switch{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:18px 0 0;font-size:12px;color:var(--quiet)}
   .ver-switch a{color:var(--quiet);text-decoration:none;padding:6px 12px;border-radius:99px;border:1px solid var(--line)}
   .ver-switch a.on{color:var(--onacc);background:var(--acc);border-color:var(--acc);font-weight:700}
@@ -184,8 +192,7 @@
   <div><a class="nxt-back" id="nxtBack" href="../drill.html" aria-label="Back to NXTplay training drills">‹ NXTplay</a><h1>Balanced Kicking</h1><div class="sub">NXTPlay · Concept B</div></div>
   <nav class="iconbar" id="iconbar">
     <button class="icon-btn" id="howBtn" aria-label="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.9v.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg><span>How to play</span></button>
-    <button class="icon-btn" id="phoneBtn" aria-label="Where does the phone go?"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.5 18.5h3"/></svg><span>Phone</span></button>
-    <button class="icon-btn" id="profileBtn" aria-label="About you"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>About you</span></button>
+    <button class="icon-btn" id="profileBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.6"/></svg><span>Settings</span></button>
   </nav>
 </header>
 
@@ -194,11 +201,13 @@
   <div class="hero" id="hero"></div>
   <!-- About you: shown until the player has made their choices, then reopened from the profile icon -->
   <div class="card" id="aboutCard">
-    <h2>About you</h2>
+    <h2>Settings</h2>
     <label>Which foot do you kick with?</label>
     <div class="seg" data-key="foot"><button data-v="R" class="on">Right foot</button><button data-v="L">Left foot</button></div>
     <label>Age group (changes the coaching tips)</label>
     <div class="seg" data-key="age"><button data-v="junior">8 to 12</button><button data-v="youth">13 to 17</button><button data-v="senior" class="on">18+</button></div>
+    <label>Phone placement</label>
+    <button class="btn ghost small" id="phoneGuideBtn" style="margin-top:0">Where does my phone go?</button>
     <button class="btn small" id="aboutDone">Done</button>
   </div>
 
@@ -217,7 +226,7 @@
     <label>Reps per set</label>
     <div class="seg" data-key="reps"><button data-v="3">3</button><button data-v="5" class="on">5</button><button data-v="10">10</button></div>
     <label class="toggle"><input type="checkbox" id="guideChk" checked> Talk me through each rep (best for beginners)</label>
-    <label class="toggle"><input type="checkbox" id="testAllChk"> Unlock everything (for testing)</label>
+    <label class="toggle testall-row"><input type="checkbox" id="testAllChk"> Unlock everything (for testing)</label>
   </details>
   <div id="progress" class="note" style="margin:-4px 4px 0"></div>
   <details class="section" id="modeSection" open>
@@ -298,7 +307,7 @@
 <script>
 'use strict';
 // Inside the NXTplay app (served from its balanced-kicking/ folder): show the back link, hide the prototype version switcher
-if (/\/balanced-kicking\//i.test(location.pathname)){ document.body.classList.add('in-nxtplay'); const sb = document.querySelector('.topbar .sub'); if (sb) sb.textContent = 'Plant-leg balance training'; }
+if (/\/balanced-kicking\//i.test(location.pathname)){ document.body.classList.add('in-nxtplay'); if (/[?&]demo\b/.test(location.search)) document.body.classList.add('demo-on'); const sb = document.querySelector('.topbar .sub'); if (sb) sb.textContent = 'Plant-leg balance training'; }
 // ---------- Config (mirrors the Game Specification) ----------
 const LEVELS = {
   1:{name:'Beginner', hold:10, tilt:6,   settle:null},
@@ -511,6 +520,7 @@ function allVoiceLines(){
   [2,3,4,5].forEach(l => texts.push(`Level ${l} unlocked: ${LEVELS[l].name}!`));
   Object.keys(KICK_TYPES).forEach(m => ['step','run'].forEach(st => texts.push(`${KICK_TYPES[m].name}: ${STAGES[st].name} unlocked!`)));
   texts.push('Balance Basics: Plant & Stick unlocked!');
+  texts.push('Right foot passed. Now swap to your left foot.', 'Left foot passed. Now swap to your right foot.');
   for (let i=1;i<=10;i++) texts.push(`Rep ${i}.`);
   const out = new Map();
   texts.push('Set complete.', 'Set stopped.', 'Perfect set!', 'Great set.', 'Keep at it.');
@@ -916,25 +926,33 @@ async function announceSet(unlocked){
 function histKey(){ return 'nxtplay-plb-history'; }
 function loadHistory(){ try { return JSON.parse(localStorage.getItem(histKey())||'{}'); } catch(e){ return {}; } }
 const passesOf = arr => (arr||[]).reduce((a,b)=>a+b,0);
+// Every unlock needs BOTH feet: 8 passes in the last 10 reps on the right foot AND on the left foot.
+// History is kept per foot: key + ':R' / ':L'.
+const FOOT_NAME = f => f === 'R' ? 'right' : 'left';
+const otherFoot = f => f === 'R' ? 'L' : 'R';
 function saveHistory(res){
-  try { const h = loadHistory(), add = res.filter(r=>!r.error).map(r=>r.pass?1:0);
-    h['L'+S.level] = (h['L'+S.level]||[]).concat(add).slice(-10);
-    if (isKick(S.mode)){ const k = `K:${S.mode}:${S.stage}`; h[k] = (h[k]||[]).concat(add).slice(-10); }
-    if (isBasics(S.mode)){ const k = `K:basics:${S.mode}`; h[k] = (h[k]||[]).concat(add).slice(-10); }
+  try { const h = loadHistory(), add = res.filter(r=>!r.error).map(r=>r.pass?1:0), f = S.foot;
+    const push = k => { h[k+':'+f] = (h[k+':'+f]||[]).concat(add).slice(-10); };
+    push('L'+S.level);
+    if (isKick(S.mode)) push(`K:${S.mode}:${S.stage}`);
+    if (isBasics(S.mode)) push(`K:basics:${S.mode}`);
     localStorage.setItem(histKey(), JSON.stringify(h)); } catch(e){}
 }
-// Full-game rule: within each kick type, a stage opens once the stage before it has 8 passes in its last 10 reps
+const footWin = (h, k, f) => h[k+':'+f] || [];
+const footDone = (h, k, f) => { const w = footWin(h, k, f); return w.length >= 10 && passesOf(w) >= 8; };
+const bothDone = (h, k) => footDone(h, k, 'R') && footDone(h, k, 'L');
+const levelKey = lvl => lvl === 1 ? 'K:basics:plant' : 'L'+lvl;
+// A stage opens once the stage before it is passing on both feet
 function stageUnlocked(mode, stage){
   const i = STAGE_ORDER.indexOf(stage); if (i <= 0) return true;
-  const h = loadHistory(), prev = h[`K:${mode}:${STAGE_ORDER[i-1]}`] || [];
-  return !!h[`U:${mode}:${stage}`] || (prev.length >= 10 && passesOf(prev) >= 8);
+  const h = loadHistory(); return !!h[`U:${mode}:${stage}`] || bothDone(h, `K:${mode}:${STAGE_ORDER[i-1]}`);
 }
-function plantUnlocked(){ const h = loadHistory(), prev = h['K:basics:statue'] || []; return !!h['U:basics:plant'] || (prev.length >= 10 && passesOf(prev) >= 8); }
+function plantUnlocked(){ const h = loadHistory(); return !!h['U:basics:plant'] || bothDone(h, 'K:basics:statue'); }
 const plantOpen = () => testAll() || plantUnlocked();
 function stageLockNote(mode, stage){
   if (stageUnlocked(mode, stage)) return '';
   const prev = STAGES[STAGE_ORDER[STAGE_ORDER.indexOf(stage)-1]].name;
-  return `<span style="color:var(--warn)">Normally unlocks after 8 of 10 passing reps at ${prev} (open now because testing mode is on).</span>`;
+  return `<span style="color:var(--warn)">Normally unlocks after 8 of 10 passing reps at ${prev} on each foot (open now because testing mode is on).</span>`;
 }
 // ---------- Progression locks: levels, modes and kick stages open as the player progresses ----------
 const testAll = () => { try { return localStorage.getItem('nxtplay-plb-testall') === '1'; } catch(e){ return false; } };
@@ -949,41 +967,50 @@ function enforceLocks(){   // keep the current selection inside what's unlocked
   if (isKick(S.mode) && !stageOpen(S.mode, S.stage)) S.stage = [...STAGE_ORDER].reverse().find(st => stageOpen(S.mode, st)) || 'balance';
 }
 function checkUnlock(){
-  const msgs = [], h = loadHistory();
-  const lv = (S.level === 1 ? h['K:basics:plant'] : h['L'+S.level]) || [];
-  if (lv.length >= 10 && passesOf(lv) >= 8 && S.level < 5){
-    S.level++; try { localStorage.setItem('nxtplay-plb-level', S.level); localStorage.setItem('nxtplay-plb-maxlevel', Math.max(S.level, +localStorage.getItem('nxtplay-plb-maxlevel') || 1)); } catch(e){}
-    msgs.push(`Level ${S.level} unlocked: ${LEVELS[S.level].name}!`);
+  const msgs = [], h = loadHistory(), f = S.foot, o = otherFoot(f);
+  let swapFor = null;   // what the other foot still needs to unlock
+  const lk = levelKey(S.level);
+  if (S.level < 5){
+    if (bothDone(h, lk)){
+      S.level++; try { localStorage.setItem('nxtplay-plb-level', S.level); localStorage.setItem('nxtplay-plb-maxlevel', Math.max(S.level, +localStorage.getItem('nxtplay-plb-maxlevel') || 1)); } catch(e){}
+      msgs.push(`Level ${S.level} unlocked: ${LEVELS[S.level].name}!`);
+    } else if ((S.level > 1 || S.mode === 'plant') && footDone(h, lk, f)) swapFor = swapFor || 'level';
   }
-  if (S.mode === 'statue'){
-    const st = h['K:basics:statue'] || [];
-    if (st.length >= 10 && passesOf(st) >= 8 && !h['U:basics:plant']){
+  if (S.mode === 'statue' && !h['U:basics:plant']){
+    if (bothDone(h, 'K:basics:statue')){
       try { h['U:basics:plant'] = 1; localStorage.setItem(histKey(), JSON.stringify(h)); } catch(e){}
       msgs.push('Balance Basics: Plant & Stick unlocked!');
-    }
+    } else if (footDone(h, 'K:basics:statue', f)) swapFor = 'stage';
   }
   if (isKick(S.mode)){
-    const i = STAGE_ORDER.indexOf(S.stage), st = h[`K:${S.mode}:${S.stage}`] || [];
-    if (i < 2 && st.length >= 10 && passesOf(st) >= 8 && !h[`U:${S.mode}:${STAGE_ORDER[i+1]}`]){
-      try { h[`U:${S.mode}:${STAGE_ORDER[i+1]}`] = 1; localStorage.setItem(histKey(), JSON.stringify(h)); } catch(e){}
-      msgs.push(`${KICK_TYPES[S.mode].name}: ${STAGES[STAGE_ORDER[i+1]].name} unlocked!`);
+    const i = STAGE_ORDER.indexOf(S.stage), k = `K:${S.mode}:${S.stage}`;
+    if (i < 2 && !h[`U:${S.mode}:${STAGE_ORDER[i+1]}`]){
+      if (bothDone(h, k)){
+        try { h[`U:${S.mode}:${STAGE_ORDER[i+1]}`] = 1; localStorage.setItem(histKey(), JSON.stringify(h)); } catch(e){}
+        msgs.push(`${KICK_TYPES[S.mode].name}: ${STAGES[STAGE_ORDER[i+1]].name} unlocked!`);
+      } else if (footDone(h, k, f)) swapFor = 'stage';
     }
   }
+  if (swapFor && !msgs.length) msgs.push(`${f === 'R' ? 'Right' : 'Left'} foot passed. Now swap to your ${FOOT_NAME(o)} foot.`);
   return msgs.length ? msgs.join(' ') : null;
 }
+// One progress row: passes in the last 10 reps for each foot, with the current foot highlighted
+function footRows(h, k){
+  return ['R','L'].map(f => { const w = footWin(h, k, f), p = passesOf(w), done = w.length >= 10 && p >= 8;
+    return `<div class="footrow${f === S.foot ? ' cur' : ''}"><span>${f === 'R' ? 'Right' : 'Left'} foot${f === S.foot ? ' (now)' : ''}</span><b>${done ? '✓ ' : ''}${Math.min(8, p)}/8</b><div class="bar"><i style="width:${Math.min(100, p/8*100)}%"></i></div></div>`; }).join('');
+}
 function renderProgress(){
-  const h = loadHistory(), lv = (S.level === 1 ? h['K:basics:plant'] : h['L'+S.level]) || [], p = passesOf(lv);
+  const h = loadHistory();
   let html = S.level === 1
-    ? `Level 1 progress: <b>${p}</b> passes in your last ${lv.length} of 10 Plant &amp; Stick reps (8 unlock Level 2 and Shadow Kick).<div class="bar"><i style="width:${p*10}%"></i></div>`
-    : `Level ${S.level} progress: <b>${p}</b> passes in last ${lv.length} of 10 reps (8 needed to unlock).<div class="bar"><i style="width:${p*10}%"></i></div>`;
+    ? `<div>Level 1: pass 8 of your last 10 Plant &amp; Stick reps <b>on each foot</b> to unlock Level 2 and Shadow Kick.</div>${footRows(h, 'K:basics:plant')}`
+    : S.level < 5 ? `<div>Level ${S.level}: pass 8 of your last 10 reps <b>on each foot</b> to unlock Level ${S.level+1}.</div>${footRows(h, 'L'+S.level)}`
+    : `<div>Level 5: top level. Keep both feet sharp.</div>${footRows(h, 'L5')}`;
   if (S.mode === 'statue'){
-    const st = h['K:basics:statue'] || [];
-    html += `<div style="margin-top:8px">Balance Basics, Statue: <b>${passesOf(st)}</b> passes in last ${st.length} of 10 (8 unlocks Plant &amp; Stick).<div class="bar"><i style="width:${passesOf(st)*10}%"></i></div></div>`;
+    html += `<div style="margin-top:10px">Statue: 8 of 10 on each foot unlocks Plant &amp; Stick.</div>${footRows(h, 'K:basics:statue')}`;
   }
   if (isKick(S.mode)){
-    const st = h[`K:${S.mode}:${S.stage}`] || [], i = STAGE_ORDER.indexOf(S.stage);
-    html += `<div style="margin-top:8px">${KICK_TYPES[S.mode].name}, ${STAGES[S.stage].name}: <b>${passesOf(st)}</b> passes in last ${st.length} of 10` +
-            (i < 2 ? ` (8 unlocks ${STAGES[STAGE_ORDER[i+1]].name}).` : '.') + `<div class="bar"><i style="width:${passesOf(st)*10}%"></i></div></div>`;
+    const i = STAGE_ORDER.indexOf(S.stage);
+    if (i < 2) html += `<div style="margin-top:10px">${KICK_TYPES[S.mode].name}, ${STAGES[S.stage].name}: 8 of 10 on each foot unlocks ${STAGES[STAGE_ORDER[i+1]].name}.</div>${footRows(h, `K:${S.mode}:${S.stage}`)}`;
   }
   $('progress').innerHTML = html;
 }
@@ -1533,7 +1560,7 @@ $('onbNext').onclick = () => { if (!onbSingle && onbI < ONB.length-1){ onbI++; r
 $('onbBack').onclick = () => { if (onbI > 0){ onbI--; renderOnb(); } };
 $('onbSkip').onclick = closeOnb;
 $('howBtn').onclick = () => openOnb(0);
-$('phoneBtn').onclick = () => openOnb(1, true);
+$('phoneGuideBtn').onclick = () => openOnb(1, true);
 
 // ---------- UI wiring ----------
 function show(id){ ['setup','live','results'].forEach(s => $(s).classList.toggle('hidden', s!==id)); $('iconbar').style.visibility = id==='setup' ? 'visible' : 'hidden'; if (id==='setup'){ enforceLocks(); syncSeg(); renderProgress(); renderModes(); renderAwakeInfo(); } if (id==='live') $('liveTip').textContent=''; }
@@ -1592,17 +1619,19 @@ if (!seenOnb) openOnb(0);
 </script>
 <script>
 window.renderHero = d => {
-  const C = 2 * Math.PI * 56, len = Math.max(0.01, d.passes / 8 * C);
+  const total = d.feet[0].passes + d.feet[1].passes, C = 2 * Math.PI * 56, len = Math.max(0.01, total / 16 * C);
+  const feet = d.feet.map(x => `<span class="${x.cur ? 'cur' : ''}">${x.name} ${x.done ? '✓' : x.passes + '/8'}</span>`).join('');
   return `<div class="greet">Let's train.</div>
     <div class="mode">Today's mission: <b>${d.mode}</b></div>
     <div class="ringrow">
-      <div class="ring" aria-label="${d.passes} of 8 passes">
-        <svg viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="56" fill="none" stroke="#1A222D" stroke-width="12"/>
-          <circle cx="66" cy="66" r="56" fill="none" stroke="#D7FF3A" stroke-width="12" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 66 66)"/></svg>
-        <div class="in"><span class="lv">LEVEL ${d.lvl}</span><span class="num">${d.passes}<span>/8</span></span></div>
+      <div class="ring" aria-label="Right foot ${d.feet[0].passes} of 8, left foot ${d.feet[1].passes} of 8">
+        <svg viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="56" fill="none" stroke="#23262B" stroke-width="12"/>
+          <circle cx="66" cy="66" r="56" fill="none" stroke="#4A9BFF" stroke-width="12" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 66 66)"/></svg>
+        <div class="in"><span class="lv">LEVEL ${d.lvl}</span><span class="num">${total}<span>/16</span></span></div>
       </div>
-      <div class="goal"><b>${d.name}</b>${d.goal ? `Pass 8 of your last 10 reps to ${d.goal.replace('&','&amp;')}.` : 'Top level reached. Keep the streak going.'}</div>
+      <div class="goal"><b>${d.name}</b>${d.goal ? `Pass 8 of your last 10 reps on each foot to ${d.goal.replace('&','&amp;')}.` : 'Top level reached. Keep both feet sharp.'}<div class="feet">${feet}</div></div>
     </div>
+    ${d.swap ? `<div class="swapnote">${d.swap}</div>` : ''}
     ${d.stage ? `<div class="mode">${d.stage}</div>` : ''}`;
 };
 </script>
@@ -1612,20 +1641,22 @@ window.renderHero = d => {
   const NEXT = {2:'Shadow Kick', 3:'Real Kick', 4:'Smart Footy Kick', 5:'AFL Ready'};
   function heroData(){
     const h = loadHistory(), lvl = S.level;
-    let win, goal;
-    if (lvl === 1 && !plantUnlocked()){ win = h['K:basics:statue'] || []; goal = 'unlock Plant & Stick'; }
-    else if (lvl === 1){ win = h['K:basics:plant'] || []; goal = 'reach Level 2: Shadow Kick'; }
-    else if (lvl < 5){ win = h['L'+lvl] || []; goal = `reach Level ${lvl+1}` + (lvl+1 <= 4 ? `: ${NEXT[lvl+1]}` : ''); }
-    else { win = h['L5'] || []; goal = null; }
-    const passes = Math.min(8, passesOf(win));
+    let key, goal;
+    if (lvl === 1 && !plantUnlocked()){ key = 'K:basics:statue'; goal = 'unlock Plant & Stick'; }
+    else if (lvl === 1){ key = 'K:basics:plant'; goal = 'reach Level 2: Shadow Kick'; }
+    else if (lvl < 5){ key = 'L'+lvl; goal = `reach Level ${lvl+1}` + (lvl+1 <= 4 ? `: ${NEXT[lvl+1]}` : ''); }
+    else { key = 'L5'; goal = null; }
+    const feet = ['R','L'].map(f => { const w = footWin(h, key, f); return {f, name: f === 'R' ? 'Right' : 'Left', passes: Math.min(8, passesOf(w)), done: footDone(h, key, f), recent: w.slice(-10), cur: f === S.foot}; });
     const I = modeInfo(S.mode, S.stage);
     const mode = isBasics(S.mode) ? `Balance Basics · ${I.name}` : `${I.name}${I.stageName ? ' · ' + I.stageName : ''}`;
     let stage = null;
     if (isKick(S.mode)){
-      const i = STAGE_ORDER.indexOf(S.stage), st = h[`K:${S.mode}:${S.stage}`] || [];
-      if (i < 2 && !stageUnlocked(S.mode, STAGE_ORDER[i+1])) stage = `${STAGES[S.stage].name}: ${Math.min(8, passesOf(st))} of 8 passes to unlock ${STAGES[STAGE_ORDER[i+1]].name}`;
+      const i = STAGE_ORDER.indexOf(S.stage), k = `K:${S.mode}:${S.stage}`;
+      if (i < 2 && !stageUnlocked(S.mode, STAGE_ORDER[i+1]))
+        stage = `${STAGES[S.stage].name}: right ${Math.min(8, passesOf(footWin(h, k, 'R')))}/8 · left ${Math.min(8, passesOf(footWin(h, k, 'L')))}/8 to unlock ${STAGES[STAGE_ORDER[i+1]].name}`;
     }
-    return {lvl, name: LEVELS[lvl].name, passes, goal, mode, stage, recent: win.slice(-10)};
+    const swap = feet.find(x => x.cur && x.done) && feet.find(x => !x.cur && !x.done) ? `Your ${FOOT_NAME(S.foot)} foot is done. Swap to your ${FOOT_NAME(otherFoot(S.foot))} foot.` : null;
+    return {lvl, name: LEVELS[lvl].name, feet, goal, mode, stage, swap};
   }
   window.updateHero = function(){
     const el = document.getElementById('hero'); if (!el) return;
