@@ -154,6 +154,7 @@
     .icon-btn svg{width:26px;height:26px} .foot-badge{width:38px;height:38px;font-size:16px}
     .quick-wrap{margin-right:2px;padding-right:3px}
   }
+  .seg[data-key=level] button{min-width:0}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -226,13 +227,7 @@
 <section id="setup">
   <div class="hero" id="hero"></div>
 
-  <details class="card" id="levelCard" style="margin-top:12px">
-    <summary><span id="levelSummary">Level 1</span><span class="edit">Change</span><span class="hide-lbl">Hide</span></summary>
-    <label>Level</label>
-    <div class="seg" data-key="level"><button data-v="1" class="on">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
-    <p class="note" id="levelInfo"></p>
-  </details>
-  <div id="progress" class="note" style="margin:-4px 4px 0"></div>
+  <div id="progress" class="note" style="margin:12px 4px 0"></div>
   <details class="section" id="modeSection">
     <summary><span><span class="sec-title">Choose a mode</span><span class="note" id="modeSummary" style="display:block;margin:0"></span></span><span class="edit">Change</span><span class="hide-lbl">Hide</span></summary>
     <div id="modeCards"></div>
@@ -249,6 +244,7 @@
   <a href="index.html" data-v="orig">Original</a>
   <a href="concept-a.html" data-v="a">Concept A</a>
   <a href="concept-b.html" data-v="b">Concept B</a>
+  <a href="concept-c.html" data-v="c">Concept C</a>
 </nav>
 </section>
 
@@ -262,7 +258,7 @@
 
   <nav class="set-menu" id="setMenu" aria-label="Settings sections">
     <button class="set-tile" data-pane="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><b>About Me</b><span>Preferred kicking foot and age group</span></button>
-    <button class="set-tile" data-pane="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><b>Activity Settings</b><span>Reps per set and coach voice</span></button>
+    <button class="set-tile" data-pane="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><b>Activity Settings</b><span>Level, reps per set and coach voice</span></button>
     <button class="set-tile" data-pane="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.5 18.5h3"/></svg><b>Phone</b><span>Phone placement and fit check</span></button>
   </nav>
 
@@ -274,7 +270,10 @@
   </div>
 
   <div class="set-pane card hidden" id="pane-activity" data-title="Activity Settings">
-    <label style="margin-top:0">Reps per set (5 is the standard set)</label>
+    <label style="margin-top:0">Level</label>
+    <div class="seg" data-key="level"><button data-v="1" class="on">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+    <p class="note" id="levelInfo"></p>
+    <label>Reps per set (5 is the standard set)</label>
     <div class="seg" data-key="reps"><button data-v="3">3</button><button data-v="5" class="on">5</button><button data-v="10">10</button></div>
     <label>Coach voice</label>
     <div id="voiceInfo" class="note"></div>
@@ -351,7 +350,7 @@
 <script>
 'use strict';
 // Inside the NXTplay app (served from its balanced-kicking/ folder): show the back link, hide the prototype version switcher
-if (/\/balanced-kicking\//i.test(location.pathname)){ document.body.classList.add('in-nxtplay'); if (/[?&]demo\b/.test(location.search)) document.body.classList.add('demo-on'); const sb = document.querySelector('.topbar .sub'); if (sb) sb.textContent = 'Plant-leg balance training'; }
+if (/\/balanced-kicking\//i.test(location.pathname)){ document.body.classList.add('in-nxtplay'); if (/[?&]demo\b/.test(location.search)) document.body.classList.add('demo-on'); const sb = document.querySelector('.topbar .sub'); if (sb) sb.remove(); }
 // ---------- Config (mirrors the Game Specification) ----------
 const LEVELS = {
   1:{name:'Beginner', hold:10, tilt:6,   settle:null},
@@ -1635,7 +1634,6 @@ function syncSeg(){
   const plantSide = S.foot==='R' ? 'left' : 'right';
   $('plantNote').textContent = `${S.foot==='R' ? 'Right' : 'Left'} foot: move your phone to your ${plantSide} hip`;
   $('footLabel').textContent = S.foot==='R' ? 'Right foot' : 'Left foot'; $('footBadge').textContent = S.foot;
-  $('levelSummary').textContent = `Level ${S.level}: ${L.name}${S.guide ? ' · talk-through on' : ''}`;
   const I = modeInfo(S.mode, S.stage); $('startBtn').textContent = isBasics(S.mode) ? `Start Balance Basics: ${I.name}` : `Start ${I.name}${I.stageName ? ': ' + I.stageName : ''}`;
   $('guideChk').checked = S.guide; $('testAllChk').checked = testAll();
   document.querySelectorAll('.seg[data-key=level] button').forEach(b => b.classList.toggle('locked', +b.dataset.v > maxLevel()));
@@ -1671,7 +1669,7 @@ $('swapFoot').onclick = () => {
 };
 document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = seg.dataset.key;
-  if (k === 'level' && +b.dataset.v > maxLevel()){ $('levelInfo').innerHTML = `<span style="color:var(--warn)">Level ${b.dataset.v} is locked. Pass 8 of your last 10 reps at Level ${maxLevel()} to unlock the next level.</span>`; return; }
+  if (k === 'level' && +b.dataset.v > maxLevel()){ $('levelInfo').innerHTML = `<span style="color:var(--warn)">Level ${b.dataset.v} is locked. Pass 8 of your last 10 reps on each foot at Level ${maxLevel()} to unlock the next level.</span>`; return; }
   S[k] = ['level','reps'].includes(k) ? +b.dataset.v : b.dataset.v; syncSeg(); renderProgress(); if (['reps','foot','age'].includes(k) && hasSavedProfile()) saveProfile(); if (k === 'foot') renderModes();
 }));
 // Permission and audio are unlocked synchronously inside the tap, before anything else (iPhone requirement)
