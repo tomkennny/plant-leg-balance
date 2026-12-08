@@ -130,6 +130,13 @@
   .footrow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;margin-top:6px;font-size:12px;color:var(--quiet)}
   .footrow .bar{grid-column:1/-1;margin-top:2px;height:8px}
   .footrow b{color:var(--ink)} .footrow.cur span{color:var(--ink);font-weight:600}
+  .settings-head{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+  .settings-head h2{margin:0;font-size:20px}
+  .back-btn{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer}
+  .set-menu{display:grid;gap:10px}
+  .set-tile{display:grid;grid-template-columns:48px 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;color:var(--ink);cursor:pointer}
+  .set-tile svg{grid-row:1/3;width:28px;height:28px;padding:10px;border-radius:50%;background:var(--bg);fill:none;stroke:var(--acc);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-sizing:content-box}
+  .set-tile b{font-size:17px} .set-tile span{font-size:13px;color:var(--quiet)}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -194,20 +201,6 @@
 <!-- SETUP -->
 <section id="setup">
   <div class="hero" id="hero"></div>
-  <!-- About you: shown until the player has made their choices, then reopened from the profile icon -->
-  <div class="card" id="aboutCard">
-    <h2>Settings</h2>
-    <label>Which foot do you kick with?</label>
-    <div class="seg" data-key="foot"><button data-v="R" class="on">Right foot</button><button data-v="L">Left foot</button></div>
-    <label>Age group (changes the coaching tips)</label>
-    <div class="seg" data-key="age"><button data-v="junior">8 to 12</button><button data-v="youth">13 to 17</button><button data-v="senior" class="on">18+</button></div>
-    <label>Reps per set (5 is the standard set)</label>
-    <div class="seg" data-key="reps"><button data-v="3">3</button><button data-v="5" class="on">5</button><button data-v="10">10</button></div>
-    <label>Phone placement</label>
-    <button class="btn ghost small" id="phoneGuideBtn" style="margin-top:0">Where does my phone go?</button>
-    <button class="btn small" id="aboutDone">Done</button>
-  </div>
-
   <!-- Always-visible foot swap, so players train both feet -->
   <div class="footbar">
     <div><div class="note" style="margin:0">Kicking foot</div><b id="footLabel">Right foot</b>
@@ -220,22 +213,18 @@
     <label>Level</label>
     <div class="seg" data-key="level"><button data-v="1" class="on">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
     <p class="note" id="levelInfo"></p>
-    <label class="toggle"><input type="checkbox" id="guideChk" checked> Talk me through each rep (best for beginners)</label>
-    <label class="toggle testall-row"><input type="checkbox" id="testAllChk"> Unlock everything (for testing)</label>
   </details>
   <div id="progress" class="note" style="margin:-4px 4px 0"></div>
-  <details class="section" id="modeSection" open>
+  <details class="section" id="modeSection">
     <summary><span><span class="sec-title">Choose a mode</span><span class="note" id="modeSummary" style="display:block;margin:0"></span></span><span class="edit">Change</span><span class="hide-lbl">Hide</span></summary>
     <div id="modeCards"></div>
   </details>
 
   <button class="btn" id="startBtn">Start set</button>
   <div class="row">
-    <button class="btn ghost small" id="fitBtn">Check phone fit</button>
     <button class="btn ghost small" id="demoBtn">Try with fake sensors</button>
   </div>
   <div id="awakeInfo" class="note" style="margin-top:10px;text-align:center"></div>
-  <div id="voiceInfo" class="note" style="margin-top:6px;text-align:center"></div>
   <div id="sensorWarn" class="card warnbox hidden" style="margin-top:12px"></div>
 <nav class="ver-switch" aria-label="App versions">
   <span>Version:</span>
@@ -243,6 +232,48 @@
   <a href="concept-a.html" data-v="a">Concept A</a>
   <a href="concept-b.html" data-v="b">Concept B</a>
 </nav>
+</section>
+
+<!-- SETTINGS: its own page. First use shows only About Me (quick setup); the Settings icon shows the menu -->
+<section id="settings" class="hidden">
+  <div class="settings-head">
+    <button class="back-btn" id="settingsBack" aria-label="Back">‹ Back</button>
+    <h2 id="settingsTitle">Settings</h2>
+  </div>
+  <p class="note hidden" id="settingsIntro" style="font-size:14px;margin:0 0 12px">Set up Balanced Kicking. You can change any of this later in Settings.</p>
+
+  <nav class="set-menu" id="setMenu" aria-label="Settings sections">
+    <button class="set-tile" data-pane="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><b>About Me</b><span>Preferred kicking foot and age group</span></button>
+    <button class="set-tile" data-pane="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><b>Activity Settings</b><span>Reps per set and coach voice</span></button>
+    <button class="set-tile" data-pane="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.5 18.5h3"/></svg><b>Phone</b><span>Phone placement and fit check</span></button>
+  </nav>
+
+  <div class="set-pane card hidden" id="pane-about" data-title="About Me">
+    <label style="margin-top:0">Preferred kicking foot</label>
+    <div class="seg" data-key="foot"><button data-v="R" class="on">Right foot</button><button data-v="L">Left foot</button></div>
+    <label>Age group (changes the coaching tips)</label>
+    <div class="seg" data-key="age"><button data-v="junior">8 to 12</button><button data-v="youth">13 to 17</button><button data-v="senior" class="on">18+</button></div>
+  </div>
+
+  <div class="set-pane card hidden" id="pane-activity" data-title="Activity Settings">
+    <label style="margin-top:0">Reps per set (5 is the standard set)</label>
+    <div class="seg" data-key="reps"><button data-v="3">3</button><button data-v="5" class="on">5</button><button data-v="10">10</button></div>
+    <label>Coach voice</label>
+    <div id="voiceInfo" class="note"></div>
+    <label class="toggle"><input type="checkbox" id="guideChk" checked> Talk me through each rep (best for beginners)</label>
+    <label class="toggle testall-row"><input type="checkbox" id="testAllChk"> Unlock everything (for testing)</label>
+  </div>
+
+  <div class="set-pane card hidden" id="pane-phone" data-title="Phone">
+    <label style="margin-top:0">Phone placement</label>
+    <button class="btn ghost small" id="phoneGuideBtn" style="margin-top:0">Where does my phone go?</button>
+    <label>Check phone fit</label>
+    <p class="note" style="margin:0 0 4px">Tuck the phone in, start the check, then tap the phone firmly twice. It tells you if the fit is good, OK or loose.</p>
+    <button class="btn small" id="fitBtn" style="margin-top:4px">Check phone fit</button>
+    <div id="fitResult" class="tip hidden"></div>
+  </div>
+
+  <button class="btn hidden" id="aboutDone">Save and let's go</button>
 </section>
 
 <!-- ONBOARDING -->
@@ -486,9 +517,9 @@ async function say(text){
 function renderVoiceInfo(){
   const el = $('voiceInfo'); if (!el) return;
   const names = Object.keys(PACKS);
-  if (!names.length){ el.innerHTML = 'Voice: phone voice. Add voice-pack-nick.json beside this page to use Nick\'s voice.'; return; }
+  if (!names.length){ el.innerHTML = 'Phone voice (no coach voice packs found on this site).'; return; }
   const cur = VOICE ? VOICE.name : 'device';
-  el.innerHTML = `<div style="margin-bottom:6px">Coach voice</div><div class="seg voice-seg">` +
+  el.innerHTML = `<div class="seg voice-seg">` +
     names.map(n => `<button data-voice="${n}" class="${cur===n?'on':''}">${n}</button>`).join('') +
     `<button data-voice="device" class="${cur==='device'?'on':''}">Phone voice</button></div>`;
   el.querySelectorAll('[data-voice]').forEach(btn => btn.onclick = () => {
@@ -1086,7 +1117,8 @@ function repCSV(r){
 async function fitCheck(){
   show('live'); initAudio(); stopReq = false; fitRunning = true; interruptedByLock = false;
   $('stopBtn').textContent = 'Done'; await keepAwake(true);
-  if (!await requestSensors()){ fitRunning = false; keepAwake(false); show('setup'); return; }
+  if (!await requestSensors()){ fitRunning = false; keepAwake(false); show('settings'); settingsView('phone');
+    const w = $('sensorWarn'), fr = $('fitResult'); if (!w.classList.contains('hidden')){ fr.innerHTML = w.innerHTML; fr.classList.remove('hidden'); } return; }
   if (demo) demoIdle();
   $('liveStatus').textContent = 'Tuck the phone into your waistband, then tap it firmly twice.'; $('liveBig').textContent = 'Tap x2';
   $('liveTip').textContent = 'Keeps listening until you press Done';
@@ -1116,9 +1148,10 @@ async function fitCheck(){
   }
   fitRunning = false; rec = null; keepAwake(false); if (demo){ clearInterval(demoTimer); demoTimer=null; }
   $('stopBtn').textContent = 'Stop set'; $('liveTip').textContent = '';
-  show('setup');
-  if (interruptedByLock){ showWarn(LOCK_MSG); $('lockHelp') && ($('lockHelp').open = true); }
-  else if (lastMsg) showWarn('Fit check: ' + lastMsg);
+  show('settings'); settingsView('phone');
+  const fr = $('fitResult');
+  if (interruptedByLock){ fr.innerHTML = LOCK_MSG; fr.classList.remove('hidden'); }
+  else if (lastMsg){ fr.textContent = 'Last fit check: ' + lastMsg; fr.classList.remove('hidden'); }
 }
 
 // ---------- Mode content (plain-English explanations) ----------
@@ -1530,8 +1563,9 @@ const ONB = [
     <p><b>New? Start with Balance Basics.</b></p>`
 ];
 let onbSingle = false;
-function openOnb(i=0, single=false){ onbI = i; onbSingle = single; $('onb').classList.remove('hidden'); renderOnb(); }
-function closeOnb(){ $('onb').classList.add('hidden'); $('onbBody').innerHTML=''; try{ localStorage.setItem('nxtplay-plb-onb','1'); }catch(e){} show('setup'); }
+let onbReturn = 'setup';
+function openOnb(i=0, single=false){ onbI = i; onbSingle = single; onbReturn = ['settings','live','results'].find(v => !$(v).classList.contains('hidden')) || 'setup'; $('onb').classList.remove('hidden'); renderOnb(); }
+function closeOnb(){ $('onb').classList.add('hidden'); $('onbBody').innerHTML=''; try{ localStorage.setItem('nxtplay-plb-onb','1'); }catch(e){} show(onbReturn); }
 function renderOnb(){
   $('onbBody').innerHTML = ONB[onbI]();
   $('onbDots').innerHTML = ONB.map((_,i)=>`<i class="${i===onbI?'on':''}"></i>`).join('');
@@ -1558,7 +1592,7 @@ $('howBtn').onclick = () => openOnb(0);
 $('phoneGuideBtn').onclick = () => openOnb(1, true);
 
 // ---------- UI wiring ----------
-function show(id){ ['setup','live','results'].forEach(s => $(s).classList.toggle('hidden', s!==id)); $('iconbar').style.visibility = id==='setup' ? 'visible' : 'hidden'; if (id==='setup'){ enforceLocks(); syncSeg(); renderProgress(); renderModes(); renderAwakeInfo(); } if (id==='live') $('liveTip').textContent=''; }
+function show(id){ ['setup','settings','live','results'].forEach(s => $(s).classList.toggle('hidden', s!==id)); $('iconbar').style.visibility = id==='setup' ? 'visible' : 'hidden'; if (id==='setup'){ enforceLocks(); syncSeg(); renderProgress(); renderModes(); renderAwakeInfo(); } if (id==='live') $('liveTip').textContent=''; }
 function syncSeg(){
   document.querySelectorAll('.seg[data-key]').forEach(seg => { const k=seg.dataset.key;
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(S[k])===b.dataset.v)); });
@@ -1574,13 +1608,29 @@ function syncSeg(){
   $('modeSummary').textContent = `${I.name}${I.stageName ? ': ' + I.stageName : ''}`;
 }
 $('testAllChk').onchange = e => { try { localStorage.setItem('nxtplay-plb-testall', e.target.checked ? '1' : '0'); } catch(err){} enforceLocks(); syncSeg(); renderModes(); renderProgress(); };
-$('guideChk').onchange = e => { S.guide = e.target.checked; syncSeg(); };
+$('guideChk').onchange = e => { S.guide = e.target.checked; syncSeg(); saveProfile(); };
 // ---------- Profile (About you) ----------
-function saveProfile(){ try { localStorage.setItem('nxtplay-plb-profile', JSON.stringify({foot:S.foot, place:S.place, age:S.age, reps:S.reps})); } catch(e){} }
+function saveProfile(){ try { localStorage.setItem('nxtplay-plb-profile', JSON.stringify({foot:S.foot, place:S.place, age:S.age, reps:S.reps, guide:S.guide})); } catch(e){} }
 function loadProfile(){ try { const p = JSON.parse(localStorage.getItem('nxtplay-plb-profile')||'null'); if (p){ Object.assign(S, p); S.place = 'side'; if (![3,5,10].includes(+S.reps)) S.reps = 5; S.reps = +S.reps; return true; } } catch(e){} return false; }
-function setAboutOpen(open){ $('aboutCard').classList.toggle('hidden', !open); $('profileBtn').classList.toggle('on', open); document.querySelector('.footbar').classList.toggle('hidden', open); }
-$('aboutDone').onclick = () => { saveProfile(); setAboutOpen(false); };
-$('profileBtn').onclick = () => { const open = $('aboutCard').classList.contains('hidden'); setAboutOpen(open); if (open) $('aboutCard').scrollIntoView({behavior:'smooth', block:'start'}); };
+const hasSavedProfile = () => { try { return !!localStorage.getItem('nxtplay-plb-profile'); } catch(e){ return false; } };
+let setPane = null;   // null = the Settings menu
+function settingsView(pane){
+  const first = !hasSavedProfile();
+  setPane = first ? 'about' : pane;
+  $('setMenu').classList.toggle('hidden', !!setPane);
+  document.querySelectorAll('.set-pane').forEach(el => el.classList.toggle('hidden', el.id !== 'pane-' + setPane));
+  $('settingsTitle').textContent = first ? 'Welcome! Quick setup' : setPane ? $('pane-' + setPane).dataset.title : 'Settings';
+  $('settingsIntro').classList.toggle('hidden', !first);
+  $('settingsBack').classList.toggle('hidden', first);
+  $('aboutDone').classList.toggle('hidden', !first);
+  if (setPane !== 'phone') $('fitResult').classList.add('hidden');
+  syncSeg(); renderVoiceInfo(); window.scrollTo(0, 0);
+}
+function setAboutOpen(open){ if (!open){ show('setup'); return; } show('settings'); settingsView(null); }
+document.querySelectorAll('.set-tile').forEach(t => t.onclick = () => settingsView(t.dataset.pane));
+$('aboutDone').onclick = () => { S.reps = 5; saveProfile(); setAboutOpen(false); };
+$('profileBtn').onclick = () => setAboutOpen(true);
+$('settingsBack').onclick = () => { saveProfile(); if (setPane) settingsView(null); else setAboutOpen(false); };
 $('swapFoot').onclick = () => {
   S.foot = S.foot==='R' ? 'L' : 'R'; saveProfile(); syncSeg(); renderModes();
   const fb = document.querySelector('.footbar'); fb.classList.remove('flash'); void fb.offsetWidth; fb.classList.add('flash');
@@ -1588,7 +1638,7 @@ $('swapFoot').onclick = () => {
 document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = seg.dataset.key;
   if (k === 'level' && +b.dataset.v > maxLevel()){ $('levelInfo').innerHTML = `<span style="color:var(--warn)">Level ${b.dataset.v} is locked. Pass 8 of your last 10 reps at Level ${maxLevel()} to unlock the next level.</span>`; return; }
-  S[k] = ['level','reps'].includes(k) ? +b.dataset.v : b.dataset.v; syncSeg(); renderProgress(); if (k === 'reps') saveProfile(); if (k === 'foot') renderModes();
+  S[k] = ['level','reps'].includes(k) ? +b.dataset.v : b.dataset.v; syncSeg(); renderProgress(); if (['reps','foot','age'].includes(k) && hasSavedProfile()) saveProfile(); if (k === 'foot') renderModes();
 }));
 // Permission and audio are unlocked synchronously inside the tap, before anything else (iPhone requirement)
 $('startBtn').onclick = () => { demo = false; requestMotionPermission(); initAudio(); $('sensorWarn').classList.add('hidden'); runSet(); };
@@ -1606,8 +1656,7 @@ $('dlBtn').onclick = () => {
 };
 try { const lv = +localStorage.getItem('nxtplay-plb-level'); if (lv>=1 && lv<=5) S.level = lv; } catch(e){}
 const hasProfile = loadProfile();
-show('setup');
-setAboutOpen(!hasProfile);
+if (hasProfile) show('setup'); else setAboutOpen(true);
 loadVoiceManifest();
 let seenOnb = false; try { seenOnb = !!localStorage.getItem('nxtplay-plb-onb'); } catch(e){}
 if (!seenOnb) openOnb(0);
