@@ -155,6 +155,8 @@
     .quick-wrap{margin-right:2px;padding-right:3px}
   }
   .seg[data-key=level] button{min-width:0}
+  .reset-box{margin-top:18px;padding-top:12px;border-top:1px dashed var(--line)}
+  #resetBtn.armed{border-color:var(--warn);color:var(--warn)}
 </style>
 </head>
 <body>
@@ -217,6 +219,11 @@
     <div class="seg" data-key="foot"><button data-v="R" class="on">Right foot</button><button data-v="L">Left foot</button></div>
     <label>Age group (changes the coaching tips)</label>
     <div class="seg" data-key="age"><button data-v="junior">8 to 12</button><button data-v="youth">13 to 17</button><button data-v="senior" class="on">18+</button></div>
+    <div class="reset-box" id="resetBox">
+      <label>Testing only</label>
+      <button class="btn ghost small" id="resetBtn" style="margin-top:0">Reset app (start again as a new player)</button>
+      <p class="note" style="margin:6px 0 0">Clears progress, levels and settings on this phone, then restarts from the intro.</p>
+    </div>
   </div>
 
   <div class="set-pane card hidden" id="pane-activity" data-title="Activity Settings">
@@ -490,7 +497,14 @@ function renderVoiceQuick(){
 }
 function chooseVoice(v){
   voiceChoice = v; try { localStorage.setItem('nxtplay-plb-voice', voiceChoice); } catch(e){}
-  pickVoice(); renderVoiceInfo(); initAudio(); say(VOICE ? `Rep 1. Get ready to lift.` : 'Get ready.');
+  pickVoice(); renderVoiceInfo();
+  if (v === 'device'){
+    // iPhone only speaks if speech starts straight from the tap, so preview the phone voice before anything else
+    try { speechSynthesis.cancel(); speechSynthesis.resume(); const u = new SpeechSynthesisUtterance('Get ready.'); u.lang = 'en-AU'; u.rate = 1.05; u.volume = 1; speechSynthesis.speak(u); } catch(e){}
+    try { if (!audio) audio = new (window.AudioContext||window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch(e){}
+    return;
+  }
+  initAudio(); say(`Rep 1. Get ready to lift.`);
 }
 function toggleVoiceMenu(open){
   const m = $('voiceMenu'); open = open ?? m.classList.contains('hidden');
@@ -548,7 +562,7 @@ function sayDevice(text){
     try {
       const u = new SpeechSynthesisUtterance(text); u.lang='en-AU'; u.rate=1.05;
       let done=false; const fin=()=>{ if(!done){done=true;res();} };
-      u.onend=fin; u.onerror=fin; speechSynthesis.speak(u);
+      u.onend=fin; u.onerror=fin; try { speechSynthesis.resume(); } catch(e){} speechSynthesis.speak(u);
       setTimeout(fin, 600 + text.length*80);
     } catch(e){ res(); }
   });
@@ -1612,6 +1626,16 @@ function setAboutOpen(open){ if (!open){ show('setup'); return; } show('settings
 document.querySelectorAll('.set-tile').forEach(t => t.onclick = () => settingsView(t.dataset.pane));
 $('aboutDone').onclick = () => { S.reps = 5; saveProfile(); setAboutOpen(false); };
 $('profileBtn').onclick = () => setAboutOpen(true);
+// TEMPORARY (testing): reset button in About Me. Set SHOW_RESET to false to remove it from the live app.
+const SHOW_RESET = true;
+if (!SHOW_RESET) $('resetBox').remove();
+else $('resetBtn').onclick = () => {
+  const b = $('resetBtn');
+  if (!b.dataset.armed){ b.dataset.armed = '1'; b.textContent = 'Tap again to reset everything'; b.classList.add('armed');
+    setTimeout(() => { delete b.dataset.armed; b.textContent = 'Reset app (start again as a new player)'; b.classList.remove('armed'); }, 4000); return; }
+  try { Object.keys(localStorage).filter(k => k.startsWith('nxtplay-plb-')).forEach(k => localStorage.removeItem(k)); } catch(e){}
+  location.reload();
+};
 $('settingsBack').onclick = () => { saveProfile(); if (setPane) settingsView(null); else setAboutOpen(false); };
 $('swapFoot').onclick = () => {
   S.foot = S.foot==='R' ? 'L' : 'R'; saveProfile(); syncSeg(); renderModes();
