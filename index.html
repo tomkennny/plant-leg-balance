@@ -151,6 +151,8 @@
     <div class="seg" data-key="foot"><button data-v="R" class="on">Right foot</button><button data-v="L">Left foot</button></div>
     <label>Age group (changes the coaching tips)</label>
     <div class="seg" data-key="age"><button data-v="junior">8 to 12</button><button data-v="youth">13 to 17</button><button data-v="senior" class="on">18+</button></div>
+    <label>Reps per set (5 is the standard set)</label>
+    <div class="seg" data-key="reps"><button data-v="3">3</button><button data-v="5" class="on">5</button><button data-v="10">10</button></div>
     <label>Phone placement</label>
     <button class="btn ghost small" id="phoneGuideBtn" style="margin-top:0">Where does my phone go?</button>
     <button class="btn small" id="aboutDone">Done</button>
@@ -164,12 +166,10 @@
   </div>
 
   <details class="card" id="levelCard" style="margin-top:12px">
-    <summary><span id="levelSummary">Level 1 · 5 reps</span><span class="edit">Change</span><span class="hide-lbl">Hide</span></summary>
+    <summary><span id="levelSummary">Level 1</span><span class="edit">Change</span><span class="hide-lbl">Hide</span></summary>
     <label>Level</label>
     <div class="seg" data-key="level"><button data-v="1" class="on">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
     <p class="note" id="levelInfo"></p>
-    <label>Reps per set</label>
-    <div class="seg" data-key="reps"><button data-v="3">3</button><button data-v="5" class="on">5</button><button data-v="10">10</button></div>
     <label class="toggle"><input type="checkbox" id="guideChk" checked> Talk me through each rep (best for beginners)</label>
     <label class="toggle testall-row"><input type="checkbox" id="testAllChk"> Unlock everything (for testing)</label>
   </details>
@@ -1517,7 +1517,7 @@ function syncSeg(){
   const plantSide = S.foot==='R' ? 'left' : 'right';
   $('plantNote').textContent = `Plant leg: ${plantSide}. Phone on your ${plantSide} hip.`;
   $('footLabel').textContent = S.foot==='R' ? 'Right foot' : 'Left foot';
-  $('levelSummary').textContent = `Level ${S.level}: ${L.name} · ${S.reps} reps${S.guide ? ' · talk-through on' : ''}`;
+  $('levelSummary').textContent = `Level ${S.level}: ${L.name}${S.guide ? ' · talk-through on' : ''}`;
   const I = modeInfo(S.mode, S.stage); $('startBtn').textContent = isBasics(S.mode) ? `Start Balance Basics: ${I.name}` : `Start ${I.name}${I.stageName ? ': ' + I.stageName : ''}`;
   $('guideChk').checked = S.guide; $('testAllChk').checked = testAll();
   document.querySelectorAll('.seg[data-key=level] button').forEach(b => b.classList.toggle('locked', +b.dataset.v > maxLevel()));
@@ -1526,8 +1526,8 @@ function syncSeg(){
 $('testAllChk').onchange = e => { try { localStorage.setItem('nxtplay-plb-testall', e.target.checked ? '1' : '0'); } catch(err){} enforceLocks(); syncSeg(); renderModes(); renderProgress(); };
 $('guideChk').onchange = e => { S.guide = e.target.checked; syncSeg(); };
 // ---------- Profile (About you) ----------
-function saveProfile(){ try { localStorage.setItem('nxtplay-plb-profile', JSON.stringify({foot:S.foot, place:S.place, age:S.age})); } catch(e){} }
-function loadProfile(){ try { const p = JSON.parse(localStorage.getItem('nxtplay-plb-profile')||'null'); if (p){ Object.assign(S, p); S.place = 'side'; return true; } } catch(e){} return false; }
+function saveProfile(){ try { localStorage.setItem('nxtplay-plb-profile', JSON.stringify({foot:S.foot, place:S.place, age:S.age, reps:S.reps})); } catch(e){} }
+function loadProfile(){ try { const p = JSON.parse(localStorage.getItem('nxtplay-plb-profile')||'null'); if (p){ Object.assign(S, p); S.place = 'side'; if (![3,5,10].includes(+S.reps)) S.reps = 5; S.reps = +S.reps; return true; } } catch(e){} return false; }
 function setAboutOpen(open){ $('aboutCard').classList.toggle('hidden', !open); $('profileBtn').classList.toggle('on', open); document.querySelector('.footbar').classList.toggle('hidden', open); }
 $('aboutDone').onclick = () => { saveProfile(); setAboutOpen(false); };
 $('profileBtn').onclick = () => { const open = $('aboutCard').classList.contains('hidden'); setAboutOpen(open); if (open) $('aboutCard').scrollIntoView({behavior:'smooth', block:'start'}); };
@@ -1538,7 +1538,7 @@ $('swapFoot').onclick = () => {
 document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = seg.dataset.key;
   if (k === 'level' && +b.dataset.v > maxLevel()){ $('levelInfo').innerHTML = `<span style="color:var(--warn)">Level ${b.dataset.v} is locked. Pass 8 of your last 10 reps at Level ${maxLevel()} to unlock the next level.</span>`; return; }
-  S[k] = ['level','reps'].includes(k) ? +b.dataset.v : b.dataset.v; syncSeg(); renderProgress(); if (k === 'foot') renderModes();
+  S[k] = ['level','reps'].includes(k) ? +b.dataset.v : b.dataset.v; syncSeg(); renderProgress(); if (k === 'reps') saveProfile(); if (k === 'foot') renderModes();
 }));
 // Permission and audio are unlocked synchronously inside the tap, before anything else (iPhone requirement)
 $('startBtn').onclick = () => { demo = false; requestMotionPermission(); initAudio(); $('sensorWarn').classList.add('hidden'); runSet(); };
