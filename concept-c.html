@@ -182,16 +182,17 @@
   .mode-card.mini .mode-head b{font-size:15px}
   .mini-done{color:var(--ok,#2fbf71);font-weight:800;font-size:12px;margin-left:6px;white-space:nowrap}
   /* week tracker */
-  .week{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:12px;cursor:pointer}
+  .week{margin-top:14px;padding:0 4px;cursor:pointer}
   .week .wk-title{font-size:12px;font-weight:700;color:var(--quiet);letter-spacing:.04em;text-transform:uppercase;margin-right:2px;line-height:1.2}
   .week .wk-title b{display:block;color:var(--ink);font-size:15px;letter-spacing:0;text-transform:none}
-  .week .days{display:flex;gap:5px}
-  .wd{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:var(--quiet);flex:none}
+  .week .days{display:flex;justify-content:space-between}
+  .wd{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:var(--quiet);flex:none}
   .wd.today{border-color:var(--acc);color:var(--ink)}
   .wd.future{opacity:.45}
   .wd.done{background:var(--ok,#2fbf71);border-color:var(--ok,#2fbf71);color:#03210f}
-  .wd.done svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
-  @media (max-width:360px){ .wd{width:26px;height:26px;font-size:11px} .week .days{gap:3px} }
+  .wd{font-size:14px}
+  .wd.done svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+  @media (max-width:360px){ .wd{width:32px;height:32px;font-size:12px} }
   .today-row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
   .today-row.done{border-color:var(--ok,#2fbf71)}
   .today-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
@@ -1272,7 +1273,8 @@ function renderWeek(){
     const full = d.toLocaleDateString('en-AU', {weekday:'long'});
     return `<span class="wd${done ? ' done' : ''}${k === t ? ' today' : ''}${k > t ? ' future' : ''}" title="${full}${done ? ': completed' : ''}" aria-label="${full}${done ? ', completed' : ''}">${done ? tick : L}</span>`;
   }).join('');
-  el.innerHTML = `<span class="wk-title">This week<b>${n} day${n === 1 ? '' : 's'}</b></span><span class="days">${days}</span>`;
+  el.innerHTML = `<div class="days">${days}</div>`;
+  el.setAttribute('aria-label', `This week: ${n} day${n === 1 ? '' : 's'} trained. Open today's training`);
 }
 function renderToday(){
   try { renderWeek(); } catch(e){}
