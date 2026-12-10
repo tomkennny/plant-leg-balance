@@ -504,11 +504,12 @@ const zoneOf = (v, edges) => ZONE_NAMES[edges.findIndex(e => v < e) === -1 ? 4 :
 // ---------- Audio / haptics ----------
 const SILENT_WAV = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 let silentEl = null;
-function initAudio(){
+function initAudio(preview){
   // iPhone: Web Audio is muted by the ringer switch unless the page uses the "playback" audio session
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch(e){}
   try { audio = audio || new (window.AudioContext||window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch(e){}
   try { if (!silentEl){ silentEl = new Audio(SILENT_WAV); silentEl.setAttribute('playsinline',''); } silentEl.play().catch(()=>{}); } catch(e){}
+  if (preview) return;   // voice preview: no phone-voice warm-up (it makes iPhone switch audio modes mid-clip) and no background decoding while the clip plays
   loadVoiceBuffers();
   try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch(e){}
 }
@@ -627,17 +628,19 @@ async function playBuf(b){
 // Speech queue: lines never overlap, even if two parts of the app ask to speak at once
 let sayChain = Promise.resolve();
 let sayGen = 0;   // bumped by sayInterrupt: queued and in-progress lines from before are dropped
-function say(text){ const g = sayGen; const p = sayChain.then(() => g === sayGen ? sayNow(text, g) : null); sayChain = p.catch(() => {}); return p; }
+function say(text, onStart){ const g = sayGen; const p = sayChain.then(() => g === sayGen ? sayNow(text, g, onStart) : null); sayChain = p.catch(() => {}); return p; }
 // Time-critical cue (the "Kick" call): cut off whatever is being said so the cue is never delayed behind other lines
-function sayInterrupt(text){
-  sayGen++; try { currentSrc && currentSrc.stop(); } catch(e){} try { speechSynthesis.cancel(); } catch(e){}
-  sayChain = Promise.resolve(); return say(text);
+function sayInterrupt(text, onStart){
+  sayGen++; try { currentSrc && currentSrc.stop(); } catch(e){}
+  // iPhone can silently drop a line spoken straight after cancel(), so only cancel when something is actually speaking
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch(e){}
+  sayChain = Promise.resolve(); return say(text, onStart);
 }
-async function sayNow(text, g){
+async function sayNow(text, g, onStart){
   const V = VOICE;
   const halted = () => stopReq && (running || fitRunning) || (g != null && g !== sayGen);
   if (halted()) return;
-  if (!(V && audio)) return sayDevice(text);
+  if (!(V && audio)) return sayDevice(text, onStart);
   for (const sn of sentences(text)){
     if (halted()) return;
     let played = false;
@@ -645,9 +648,9 @@ async function sayNow(text, g){
       if (!opt.every(id => V.ids.has(id))) continue;
       const bufs = await Promise.all(opt.map(id => getBuf(V, id)));
       if (halted()) return;
-      if (bufs.every(Boolean)){ for (const bf of bufs){ if (halted()) return; await playBuf(bf); } played = true; break; }
+      if (bufs.every(Boolean)){ for (const bf of bufs){ if (halted()) return; if (onStart){ onStart(); onStart = null; } await playBuf(bf); } played = true; break; }
     }
-    if (!played) await sayDevice(sn);   // a line with no working clip uses the phone voice
+    if (!played){ await sayDevice(sn, onStart); onStart = null; }   // a line with no working clip uses the phone voice
     await sleep(120);
   }
 }
@@ -667,7 +670,14 @@ function chooseVoice(v){
     try { if (!audio) audio = new (window.AudioContext||window.webkitAudioContext)(); if (audio.state !== 'running') audio.resume(); } catch(e){}
     return;
   }
-  initAudio(); say(`Rep 1. Get ready to lift.`);
+  // Coach voice preview: cut off any line still playing (e.g. the previous coach's preview), decode the preview clips
+  // first so playback is never competing with decoding, then start the quiet background prefetch once it has finished
+  sayGen++; try { currentSrc && currentSrc.stop(); } catch(e){} try { speechSynthesis.cancel(); } catch(e){} sayChain = Promise.resolve();
+  initAudio(true);
+  const V = VOICE, line = 'Rep 1. Get ready to lift.';
+  if (!V) return;
+  Promise.all(clipIds(line).map(id => getBuf(V, id))).then(() => { if (VOICE === V) return say(line); })
+    .finally(() => { if (VOICE === V) loadVoiceBuffers(); });
 }
 function toggleVoiceMenu(open){
   const m = $('voiceMenu'); open = open ?? m.classList.contains('hidden');
@@ -719,11 +729,18 @@ function allVoiceLines(){
   }
   return [...out].map(([id, text]) => ({id, text}));
 }
-function sayDevice(text){
+// The phone voice takes a moment to start talking (often a third of a second or more on iPhone). The app measures
+// that delay on every line and starts time-critical calls ("Lift", "Kick") that much early, so they land on the beep.
+let deviceLat = 0.35;
+function sayDevice(text, onStart){
   text = text.replace(/\s*\([^)]*\)/g,'');
   return new Promise(res => {
     try {
       const u = new SpeechSynthesisUtterance(text); u.lang='en-AU'; u.rate=1.05;
+      const t0 = performance.now(), queued = speechSynthesis.speaking || speechSynthesis.pending;
+      u.onstart = () => { const lat = (performance.now() - t0) / 1000;
+        if (!queued && lat > 0.02 && lat < 2) deviceLat = Math.min(1.2, Math.max(0.05, deviceLat * 0.6 + lat * 0.4));
+        if (onStart){ try { onStart(); } catch(e){} onStart = null; } };
       let done=false; const fin=()=>{ if(!done){done=true;res();} };
       u.onend=fin; u.onerror=fin; try { speechSynthesis.resume(); } catch(e){} speechSynthesis.speak(u);
       // iPhone doesn't always fire 'end': finish once it has stopped speaking, with a generous backstop
@@ -979,7 +996,8 @@ function analyseBalanceKick(samples, out, L, meta={}){
   const end = samples[samples.length-1].t;
   const cueT = meta.cueT != null ? meta.cueT : KICK_CUE, s0 = (meta.liftT != null ? meta.liftT : 0.2) + SETTLE_IN;
   let kk = null; // kick = biggest hip rotation-rate peak after the cue
-  const inWin = s => s.t >= cueT - 0.2 && s.t <= Math.min(end - FIN_END, cueT + KICK_WAIT);
+  const kickBy = Math.max(cueT, meta.cueHeard || 0) + KICK_WAIT;   // if the spoken "Kick" was late, allow for it
+  const inWin = s => s.t >= cueT - 0.2 && s.t <= Math.min(end - FIN_END, kickBy);
   samples.forEach(s => { if (inWin(s) && s.rr >= KICK_RR && (!kk || s.rr > kk.rr)) kk = s; });
   if (!kk){   // a softer kick still counts if it clearly stands out from the hold before the cue
     const pre = samples.filter(s => s.t >= s0 && s.t < cueT - 0.2).map(s => s.rr).sort((a,b) => a-b);
@@ -1027,8 +1045,10 @@ function cueCore(r){
 }
 
 // ---------- Session flow ----------
-async function countdown(n, label){
-  for (let i=n;i>0;i--){ if(stopReq) return; $('liveBig').textContent=i; beep(660,120); await pause(1000); }
+async function countdown(n, label, earlyCall){
+  for (let i=n;i>0;i--){ if(stopReq) return; $('liveBig').textContent=i; beep(660,120);
+    if (i === 1 && earlyCall) setTimeout(() => { if (!stopReq) say(earlyCall); }, Math.max(0, 1000 - deviceLat * 1000));
+    await pause(1000); }
   $('liveBig').textContent = label; beep(990,300); buzz(200);
 }
 async function recordRep(mode, level, stage){
@@ -1038,12 +1058,17 @@ async function recordRep(mode, level, stage){
   const start = performance.now(), now = () => (performance.now() - start)/1000;
   // Statue and Balance Kick run from the detected lift; the other modes use a fixed window
   const endAt = () => kind==='statue' ? (rec.liftT == null ? Infinity : rec.liftT + SETTLE_IN + LEVELS[level].hold)
-                    : kind==='balkick' ? (rec.cueT == null ? Infinity : rec.kickT != null ? rec.kickT + 0.4 + FIN_END + 0.5 + ballExtra : rec.cueT + KICK_WAIT + FIN_END + 0.2)
+                    : kind==='balkick' ? (rec.cueT == null ? Infinity : rec.kickT != null ? rec.kickT + 0.4 + FIN_END + 0.5 + ballExtra : Math.max(rec.cueT, rec.cueHeard || 0) + KICK_WAIT + FIN_END + 0.2)
                     : windowFor(mode, stage, level);
   while (now() < endAt() && now() < LIFT_WAIT + 40){
     if (stopReq) break;
-    if (kind==='balkick' && rec.cueT == null && rec.liftT != null && now() >= rec.liftT + KICK_AFTER_LIFT){
-      rec.cueT = now(); beep(990,250); buzz(150); sayInterrupt('Kick'); $('liveBig').textContent = 'Kick!'; }
+    if (kind==='balkick' && rec.liftT != null){
+      const R = rec, phoneVoice = !VOICE;
+      // phone voice: start "Kick" early by its measured start-up delay; note when it is actually heard
+      if (phoneVoice && !R.kickSaid && now() >= R.liftT + KICK_AFTER_LIFT - deviceLat){ R.kickSaid = true; sayInterrupt('Kick', () => { R.cueHeard = now(); }); }
+      if (R.cueT == null && now() >= R.liftT + KICK_AFTER_LIFT){
+        R.cueT = now(); beep(990,250); buzz(150); if (!phoneVoice) sayInterrupt('Kick', () => { R.cueHeard = now(); }); $('liveBig').textContent = 'Kick!'; }
+    }
     if (rec.lostAt){ beep(220,400); buzz([100,80,100]); break; }
     if (kind==='statue') $('liveBig').textContent = rec.liftT == null ? 'Lift' : Math.ceil(endAt() - now());
     await sleep(50);
@@ -1089,11 +1114,12 @@ async function runSet(){
     $('liveTip').textContent = 'Wait for the high beep';
     await say(`Rep ${i}. ${S.guide ? M.cue : M.short}` + (i === 1 ? ' Start on the high beep.' : ''));
     $('liveTip').textContent = M.hold;
-    await countdown(3, M.go);
+    const phoneVoice = !VOICE;   // the phone voice starts its "Lift" / "Go" early to make up for its start-up delay
+    await countdown(3, M.go, phoneVoice ? M.go : null);
     if (stopReq) break;
-    say(M.go);
+    if (!phoneVoice) say(M.go);
     const r = await recordRep(mode, level, stage);
-    const res = analyse(r.samples, mode, level, r.lostAt, stage, {liftT: r.liftT, cueT: r.cueT, liftAssumed: r.liftAssumed});
+    const res = analyse(r.samples, mode, level, r.lostAt, stage, {liftT: r.liftT, cueT: r.cueT, cueHeard: r.cueHeard, liftAssumed: r.liftAssumed});
     res.maxGap = r.maxGap; res.glitches = r.glitches;
     res.samples = r.samples; res.n = i;
     if (mode === 'smartkick') attachBall(res);
