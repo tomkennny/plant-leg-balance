@@ -481,7 +481,7 @@ const LEVELS = {
   5:{name:'AFL Ready',       hold:30, tilt:2.5, settle:450}
 };
 const ZONES = { // adult starting zones: Elite | Good | Developing | Needs Work | Problematic edges
-  tilt:[2,3,5,8], wobble:[10,15,25,40], settle:[300,500,800,1200], collapse:[3,6,10,15] // collapse edges are a placeholder
+  tilt:[2,3,5,8], wobble:[10,15,25,40], settle:[300,500,800,1200], collapse:[4,8,12,18] // hip-dip edges: still provisional, to be calibrated with real reps
 };
 const ZONE_NAMES = ['Elite','Good','Developing','Needs Work','Problematic'];
 const CUES = {
@@ -497,7 +497,8 @@ const SETTLE_IN = 0.8, REF_LEN = 1.0;              // s after the lift before th
 const KICK_AFTER_LIFT = 2.0;                       // Balance Kick calls "Kick" 2 s after the lift
 const LOSS_TILT = 15;      // deg from reference = balance lost
 const TOUCH_G   = 0.8;     // linear accel spike (g) during hold = free foot touched down
-const PLANT_MIN_G = 0.6;   // min peak (g) to count as a foot plant
+const PLANT_MIN_G = 0.4;   // min peak (g) to count as a foot plant
+const PLANT_SOFT_G = 0.25; // a softer plant still counts if it's the clear peak
 
 // ---------- State ----------
 const S = {foot:'R', prefFoot:'R', place:'side', age:'senior', mode:'statue', stage:'balance', level:1, reps:5, guide:true};
@@ -548,9 +549,23 @@ function initAudio(){
   loadVoiceBuffers();
   try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch(e){}
 }
+const beepCache = {};
+function beepWav(freq, ms, vol){
+  const key = freq + ':' + ms; if (beepCache[key]) return beepCache[key];
+  const sr = 22050, n = Math.floor(sr * ms / 1000), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0,'RIFF'); v.setUint32(4, 36 + n*2, true); w(8,'WAVE'); w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40,n*2,true);
+  for (let i = 0; i < n; i++){ const env = Math.min(1, i / 200, (n - i) / 200); v.setInt16(44 + i*2, Math.sin(2*Math.PI*freq*i/sr) * env * vol * 32767, true); }
+  let bin = ''; new Uint8Array(buf).forEach(c => bin += String.fromCharCode(c));
+  return (beepCache[key] = 'data:audio/wav;base64,' + btoa(bin));
+}
 function beep(freq=880, ms=150, vol=0.25){
-  if(!audio) return;
-  try { if (audio.state !== 'running') audio.resume(); } catch(e){}
+  if (!audio || audio.state !== 'running'){
+    try { audio && audio.resume(); } catch(e){}
+    try { const el = new Audio(beepWav(freq, ms, Math.min(1, vol * 2.5))); el.setAttribute('playsinline',''); el.play().catch(()=>{}); } catch(e){}
+    return;
+  }
   try { const o=audio.createOscillator(), g=audio.createGain(); o.frequency.value=freq; g.gain.value=vol;
     o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime+ms/1000); } catch(e){}
 }
@@ -625,17 +640,31 @@ function loadVoiceBuffers(){   // background prefetch, one clip at a time, stops
   V._prefetching = true;
   (async () => { for (const id of V.ids){ if (VOICE !== V) break; await getBuf(V, id); await sleep(15); } V._prefetching = false; })();
 }
-function playBuf(b){
-  try { if (audio.state !== 'running') audio.resume(); } catch(e){}
+// Voice output: a gentle compressor evens out each clip, so a word that the voice says more softly
+// (like the number in "Rep 1") doesn't trail off
+let voiceOut = null;
+function voiceDest(){
+  if (voiceOut && voiceOut.context === audio) return voiceOut;
+  try { const c = audio.createDynamicsCompressor(); c.threshold.value = -30; c.knee.value = 8; c.ratio.value = 5; c.attack.value = 0.003; c.release.value = 0.15;
+        const g = audio.createGain(); g.gain.value = 1.5; c.connect(g); g.connect(audio.destination); voiceOut = c; } catch(e){ voiceOut = audio.destination; }
+  return voiceOut;
+}
+async function playBuf(b){
+  try { if (audio.state !== 'running') await withTimeout(audio.resume(), 1500); } catch(e){}
   return new Promise(res => {
-    let done = false; const fin = () => { if (!done){ done = true; if (currentSrc === src) currentSrc = null; res(); } };
-    let src;
-    try { src = audio.createBufferSource(); src.buffer = b; src.connect(audio.destination); src.onended = fin; src.start(); currentSrc = src; }
+    let done = false, src, iv; const fin = () => { if (!done){ done = true; clearInterval(iv); if (currentSrc === src) currentSrc = null; res(); } };
+    try { src = audio.createBufferSource(); src.buffer = b; src.connect(voiceDest()); src.onended = fin; src.start(); currentSrc = src; }
     catch(e){ return fin(); }
-    setTimeout(fin, (b.duration || 2) * 1000 + 400);   // never wait forever for 'ended'
+    // backup for a missing 'ended' event, timed on the audio clock so a paused or resuming audio context can't make lines overlap
+    const t0 = audio.currentTime, dur = b.duration || 2;
+    iv = setInterval(() => { if (audio.currentTime - t0 > dur + 0.25) fin(); }, 100);
+    setTimeout(fin, dur * 1000 + 8000);
   });
 }
-async function say(text){
+// Speech queue: lines never overlap, even if two parts of the app ask to speak at once
+let sayChain = Promise.resolve();
+function say(text){ const p = sayChain.then(() => sayNow(text)); sayChain = p.catch(() => {}); return p; }
+async function sayNow(text){
   const V = VOICE;
   if (halted()) return;
   if (!(V && audio)) return sayDevice(text);
@@ -727,7 +756,9 @@ function sayDevice(text){
       const u = new SpeechSynthesisUtterance(text); u.lang='en-AU'; u.rate=1.05;
       let done=false; const fin=()=>{ if(!done){done=true;res();} };
       u.onend=fin; u.onerror=fin; try { speechSynthesis.resume(); } catch(e){} speechSynthesis.speak(u);
-      setTimeout(fin, 600 + text.length*80);
+      // iPhone doesn't always fire 'end': finish once it has stopped speaking, with a generous backstop
+      let started = false; const iv = setInterval(() => { if (speechSynthesis.speaking) started = true; else if (started){ clearInterval(iv); fin(); } }, 150);
+      setTimeout(() => { clearInterval(iv); fin(); }, 1500 + text.length*110);
     } catch(e){ res(); }
   });
 }
@@ -937,6 +968,11 @@ function analyse(samples, mode, level, lostAt, stage, meta={}){
     const prev = samples[i-1], next = samples[i+1];
     if (prev && next && s.a >= prev.a && s.a >= next.a && s.a >= PLANT_MIN_G && (!pk || s.a > pk.a)) pk = s;
   });
+  if (!pk) samples.forEach((s,i) => {   // no firm plant: take the biggest clear peak if it's at least a soft step
+    if (s.t < 0.3 || s.t > end - FIN_END) return;
+    const prev = samples[i-1], next = samples[i+1];
+    if (prev && next && s.a >= prev.a && s.a >= next.a && s.a >= PLANT_SOFT_G && (!pk || s.a > pk.a)) pk = s;
+  });
   if (!pk) { samples.forEach(s=>{ s.dev = angBetween(s.u, samples[0].u); }); return {...out, error:'No foot plant detected. Plant harder, or check the phone is on the plant leg.'}; }
   const tp = pk.t; out.plantT = tp;
   const hold = samples.filter(s => s.t >= tp + FIN_START && s.t <= tp + FIN_END);   // the 1 s balanced finish
@@ -995,8 +1031,14 @@ function cueFor(r){
 function cueCore(r){
   if (r.error) return r.error;
   if (r.lost) return S.age==='junior' ? 'Whoops, balance lost. Try again!' : 'Balance lost. Reset and go again.';
-  const keys = Object.keys(r.subs); const weakest = keys.reduce((a,b)=> r.subs[a] <= r.subs[b] ? a : b);
-  if (r.subs[weakest] >= 90) return S.age==='junior' ? 'Superstar balance! Every star lit up!' : 'Elite rep. Rock-solid plant leg, keep it up.';
+  const keys = Object.keys(r.subs).sort((a,b) => r.subs[a] - r.subs[b]);
+  let weakest = keys[0];
+  if (r.subs[weakest] >= 90 || (r.pass && r.score >= 90 && r.subs[weakest] >= 70)) return S.age==='junior' ? 'Superstar balance! Every star lit up!' : 'Elite rep. Rock-solid plant leg, keep it up.';
+  if (r.pass && r.score >= 85 && r.subs[weakest] >= 60) return 'Great rep!';
+  // don't give the same tip three reps running: move to the next-weakest area if it's also below par
+  const recent = cueCore.last || [];
+  if (recent.length >= 2 && recent.every(k => k === weakest) && keys[1] && r.subs[keys[1]] < 85) weakest = keys[1];
+  cueCore.last = recent.concat(weakest).slice(-2);
   const c = CUES[weakest][S.age];
   const head = r.pass ? (S.age==='junior' ? 'Great rep! ' : 'Pass. ') : '';
   let txt = typeof c === 'function' ? c(r[weakest]) : c;
@@ -1125,7 +1167,7 @@ function saveHistory(res){
     localStorage.setItem(histKey(), JSON.stringify(h)); } catch(e){}
 }
 const footWin = (h, k, f) => h[k+':'+f] || [];
-const footDone = (h, k, f) => { const w = footWin(h, k, f); return w.length >= 10 && passesOf(w) >= 8; };
+const footDone = (h, k, f) => passesOf(footWin(h, k, f)) >= 8;   // 8 passes within the last 10 reps (fewer than 10 reps is fine)
 const bothDone = (h, k) => footDone(h, k, 'R') && footDone(h, k, 'L');
 const levelKey = lvl => lvl === 1 ? 'K:basics:plant' : 'L'+lvl;
 // Each level is cleared by finishing every stage of its mode on both feet:
@@ -1170,7 +1212,7 @@ function renderToday(){
   const el = $('todayList'); if (!el) return;
   const d = loadDaily(), open = DAILY_MODES.filter(k => modeOpen(k) && !(k === 'smartkick' && !testAll() && !modeOpen(k)));
   const done = open.filter(k => modeCompleteToday(k, d)).length;
-  $('todaySummary').textContent = `${done} of ${open.length} mode${open.length === 1 ? '' : 's'} complete today`;
+  $('todaySummary').textContent = `${done} of ${open.length} mode${open.length === 1 ? '' : 's'} completed today`;
   try { renderAchSummary(); } catch(e){}
   const tick = on => `<i class="tk${on ? ' on' : ''}" aria-hidden="true">${on ? '✓' : ''}</i>`;
   el.innerHTML = `<p class="note" style="margin:0 0 8px">Pass a full set at every stage on <b>both feet</b> to complete a mode for today. Ticks reset at midnight.</p>` +
@@ -1190,9 +1232,19 @@ function achStats(){
     run = (p && good(prev) && Math.round((dt - p) / 864e5) === 1) ? run + 1 : 1; best = Math.max(best, run); prev = k; });
   const mon = new Date(); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
   let week = 0; for (let i = 0; i < 7; i++){ const x = new Date(mon); x.setDate(mon.getDate() + i); if (good(dayStr(x))) week++; }
+  // weekly and monthly streaks (a week counts at 4+ training days, a month at 12+)
+  const WK_GOAL = 4, MONTH_GOAL = 12;
+  const runOf = (list, ok) => { let b = 0, r = 0; list.forEach(v => { r = ok(v) ? r + 1 : 0; b = Math.max(b, r); }); let c = 0;
+    for (let i = list.length - 1; i >= 0; i--){ if (ok(list[i])) c++; else if (i === list.length - 1) continue; else break; } return {best: b, cur: c}; };   // the period in progress doesn't break a run
+  const monday = x => { const m = new Date(x); m.setHours(12, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
+  const first = keys.length ? new Date(keys[0] + 'T12:00') : new Date(), now = new Date(), weeks = [], months = [];
+  for (let w = monday(first), end = monday(now); w <= end; w.setDate(w.getDate() + 7)){ let n = 0; for (let i = 0; i < 7; i++){ const x = new Date(w); x.setDate(w.getDate() + i); if (good(dayStr(x))) n++; } weeks.push(n); }
+  for (let y = first.getFullYear(), mo = first.getMonth(); y < now.getFullYear() || (y === now.getFullYear() && mo <= now.getMonth()); mo === 11 ? (mo = 0, y++) : mo++){
+    const pre = `${y}-${String(mo + 1).padStart(2,'0')}-`; months.push(keys.filter(k => k.startsWith(pre) && good(k)).length); }
+  const wk = runOf(weeks, n => n >= WK_GOAL), mth = runOf(months, n => n >= MONTH_GOAL);
   const sum = f => keys.reduce((n, k) => n + (log[k][f] || 0), 0);
   const weak = S.prefFoot === 'R' ? 'L' : 'R';
-  return {weakFoot: weak, weakPasses: sum('passes' + weak), cur, best: Math.max(best, cur), week, days: keys.filter(k => log[k].sets > 0).length, sets: sum('sets'), reps: sum('reps'), passes: sum('passes'), perfect: sum('perfect'), maxLevel: maxLevel()};
+  return {weekBest: wk.best, weekCur: wk.cur, weekGoal: WK_GOAL, monthBest: mth.best, monthCur: mth.cur, monthGoal: MONTH_GOAL, weakFoot: weak, weakPasses: sum('passes' + weak), cur, best: Math.max(best, cur), week, days: keys.filter(k => log[k].sets > 0).length, sets: sum('sets'), reps: sum('reps'), passes: sum('passes'), perfect: sum('perfect'), maxLevel: maxLevel()};
 }
 function renderAchSummary(){ const a = achStats(); $('achSummary').textContent = a.cur ? `${a.cur}-day streak` : 'Start your streak today'; }
 function renderAchievements(){
@@ -1204,7 +1256,13 @@ function renderAchievements(){
   $('achList').innerHTML = `
     <div class="ach-hero"><div><span class="big-n">${a.cur}</span><small>day streak</small></div><div><span class="big-n">${a.best}</span><small>best streak</small></div><div><span class="big-n">${a.week}/${WEEK_GOAL}</span><small>days this week</small></div></div>
     <p class="note" style="margin:0 0 12px">A day counts towards your streak when you complete at least one mode on both feet.</p>
-    <h3>Streaks</h3><div class="ach-grid">${ms(a.best, [3,7,14,30,100], 'days', 'streak')}</div>
+    <h3>Daily streaks</h3><div class="ach-grid">${ms(a.best, [3,7,14,30,100], 'days', 'streak')}</div>
+    <h3>Weekly streaks</h3><div class="ach-grid">${ms(a.weekBest, [2,4,8,12,26], 'weeks', 'streak')}</div>
+    <p class="note" style="margin:6px 0 0">A week counts when you train on at least ${a.weekGoal} days, Monday to Sunday. Current run: ${a.weekCur} week${a.weekCur === 1 ? '' : 's'}.</p>
+    <h3>Monthly streaks</h3><div class="ach-grid">${ms(a.monthBest, [2,3,6,9], 'months', 'streak')}</div>
+    <p class="note" style="margin:6px 0 0">A month counts when you train on at least ${a.monthGoal} days in it. Current run: ${a.monthCur} month${a.monthCur === 1 ? '' : 's'}.</p>
+    <h3>Full year</h3><div class="ach-grid">${badge(a.weekBest >= 52, '52 weeks', a.weekBest >= 52 ? 'Earned' : `${52 - a.weekBest} to go`)}</div>
+    <p class="note" style="margin:6px 0 0">Hit your weekly goal every week for a whole year.</p>
     <h3>Weekly goal</h3><div class="ach-grid">${badge(a.week >= WEEK_GOAL, `${WEEK_GOAL} days this week`, a.week >= WEEK_GOAL ? 'Done this week' : `${WEEK_GOAL - a.week} more day${WEEK_GOAL - a.week === 1 ? '' : 's'} to go`)}</div>
     <h3>Levels reached</h3><div class="ach-grid">${lv}</div>
     <h3>Levels cleared on both feet</h3><div class="ach-grid">${cleared}</div>
@@ -1245,6 +1303,15 @@ function enforceLocks(){   // keep the current selection inside what's unlocked
   if (S.mode === 'plant' && !plantOpen()) S.mode = 'statue';
   if (isKick(S.mode) && !stageOpen(S.mode, S.stage)) S.stage = [...STAGE_ORDER].reverse().find(st => stageOpen(S.mode, st)) || 'balance';
 }
+function sweepUnlocks(){
+  const h = loadHistory(); let changed = false;
+  if (!h['U:basics:plant'] && bothDone(h, 'K:basics:statue')){ h['U:basics:plant'] = 1; changed = true; }
+  Object.keys(KICK_TYPES).forEach(m => { for (let i = 0; i < 2; i++){ const nx = `U:${m}:${STAGE_ORDER[i+1]}`; if (!h[nx] && (i === 0 || h[`U:${m}:${STAGE_ORDER[i]}`]) && bothDone(h, `K:${m}:${STAGE_ORDER[i]}`)){ h[nx] = 1; changed = true; } } });
+  if (changed) try { localStorage.setItem(histKey(), JSON.stringify(h)); } catch(e){}
+  let ml = 1; try { ml = Math.max(1, +localStorage.getItem('nxtplay-plb-maxlevel') || 1, +localStorage.getItem('nxtplay-plb-level') || 1); } catch(e){}   // stored progress, not the testing switch
+  const start = ml; while (ml < 5 && levelDone(ml, h)) ml++;
+  if (ml > start){ try { localStorage.setItem('nxtplay-plb-maxlevel', ml); localStorage.setItem('nxtplay-plb-level', ml); } catch(e){} S.level = ml; }
+}
 function checkUnlock(){
   const msgs = [], h = loadHistory(), f = S.foot, o = otherFoot(f);
   let swapFor = null;   // what the other foot still needs to unlock
@@ -1277,7 +1344,7 @@ function checkUnlock(){
 }
 // One progress row: passes in the last 10 reps for each foot, with the current foot highlighted
 function footRows(h, k){
-  return ['R','L'].map(f => { const w = footWin(h, k, f), p = passesOf(w), done = w.length >= 10 && p >= 8;
+  return ['R','L'].map(f => { const w = footWin(h, k, f), p = passesOf(w), done = p >= 8;
     return `<div class="footrow${f === S.foot ? ' cur' : ''}"><span>${f === 'R' ? 'Right' : 'Left'} foot${f === S.foot ? ' (now)' : ''}</span><b>${done ? '✓ ' : ''}${Math.min(8, p)}/8</b><div class="bar"><i style="width:${Math.min(100, p/8*100)}%"></i></div></div>`; }).join('');
 }
 function renderProgress(){
@@ -1489,8 +1556,8 @@ function modeInfo(mode, stage){
 function analysisKind(mode, stage){ return mode==='statue' ? 'statue' : (isKick(mode) && stage==='balance') ? 'balkick' : 'plant'; }
 function windowFor(mode, stage, level){
   if (mode==='statue') return LEVELS[level].hold + 1.0;
-  if (mode==='plant') return 3.2;
-  return {balance:4.4, step:3.2, run:5.0}[stage] + (KICK_TYPES[mode].ball ? 0.3 : 0);
+  if (mode==='plant') return 4.2;
+  return {balance:4.4, step:4.2, run:5.5}[stage] + (KICK_TYPES[mode].ball ? 0.3 : 0);
 }
 function demoPhase(mode, stage){ return mode==='statue' ? 'statue' : mode==='plant' ? 'plant' : {balance:'kickbal', step:'plant', run:'run'}[stage]; }
 
@@ -1926,6 +1993,7 @@ $('dlBtn').onclick = () => {
   a.href = URL.createObjectURL(b); a.download = `plb_rep${selRep+1}_${S.mode}.csv`; document.body.appendChild(a); a.click(); a.remove();
 };
 try { const lv = +localStorage.getItem('nxtplay-plb-level'); if (lv>=1 && lv<=5) S.level = lv; } catch(e){}
+try { sweepUnlocks(); } catch(e){}
 const hasProfile = loadProfile();
 if (hasProfile) show('setup'); else setAboutOpen(true);
 loadVoiceManifest();
