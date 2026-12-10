@@ -429,6 +429,7 @@ const FIN_START = 0.4, FIN_END = 1.2; // finish window: 0.4 to 1.2 s after the p
 const LIFT_TILT = 4, LIFT_RR = 45, LIFT_WAIT = 5;   // deg from standing posture, deg/s, s to wait before assuming already lifted
 const SETTLE_IN = 0.8, REF_LEN = 1.0;              // s after the lift before the reference posture, and its length
 const KICK_AFTER_LIFT = 2.0;                       // Balance Kick calls "Kick" 2 s after the lift
+const KICK_RR = 60, KICK_SOFT_RR = 35, KICK_WAIT = 3.0; // deg/s hip rotation for a kick, a softer kick, s allowed after the cue
 const LOSS_TILT = 15;      // deg from reference = balance lost
 const TOUCH_G   = 0.8;     // linear accel spike (g) during hold = free foot touched down
 const PLANT_MIN_G = 0.4;   // min peak (g) to count as a foot plant
@@ -597,9 +598,16 @@ async function playBuf(b){
 }
 // Speech queue: lines never overlap, even if two parts of the app ask to speak at once
 let sayChain = Promise.resolve();
-function say(text){ const p = sayChain.then(() => sayNow(text)); sayChain = p.catch(() => {}); return p; }
-async function sayNow(text){
+let sayGen = 0;   // bumped by sayInterrupt: queued and in-progress lines from before are dropped
+function say(text){ const g = sayGen; const p = sayChain.then(() => g === sayGen ? sayNow(text, g) : null); sayChain = p.catch(() => {}); return p; }
+// Time-critical cue (the "Kick" call): cut off whatever is being said so the cue is never delayed behind other lines
+function sayInterrupt(text){
+  sayGen++; try { currentSrc && currentSrc.stop(); } catch(e){} try { speechSynthesis.cancel(); } catch(e){}
+  sayChain = Promise.resolve(); return say(text);
+}
+async function sayNow(text, g){
   const V = VOICE;
+  const halted = () => stopReq && (running || fitRunning) || (g != null && g !== sayGen);
   if (halted()) return;
   if (!(V && audio)) return sayDevice(text);
   for (const sn of sentences(text)){
@@ -745,6 +753,7 @@ function ingest(now, u, rrMag, aLin){
       }
       if (rec.liftT != null && !rec.ref && t >= rec.liftT + SETTLE_IN + REF_LEN)
         rec.ref = meanVec(rec.samples.filter(s => s.t >= rec.liftT + SETTLE_IN).map(s => s.u));
+      if (rec.kind==='balkick' && rec.cueT != null && rec.kickT == null && t >= rec.cueT - 0.2 && rrMag >= KICK_RR) rec.kickT = t;
       if (rec.ref && rec.mode==='statue'){
         if (angBetween(u, rec.ref) > LOSS_TILT || aLin > TOUCH_G) rec.lostAt = t;
       }
@@ -922,8 +931,7 @@ function analyse(samples, mode, level, lostAt, stage, meta={}){
   out.neverSettled = lastOut >= tp + FIN_END - 0.05;
   out.settle = (lastOut - tp) * 1000; out.settledT = lastOut;
   // collapse: change in sagittal angle from plant to plant + 300 ms
-  const at = tt => samples.reduce((b,s)=> Math.abs(s.t-tt) < Math.abs(b.t-tt) ? s : b);
-  out.collapse = Math.abs(at(tp+0.3).sag - at(tp).sag);
+  out.collapse = hipDip(samples, tp, isKick(mode));
   // loss of balance during the finish window (running on afterwards is expected)
   const lost = hold.find(s => s.dev > LOSS_TILT || (s.t > tp + 0.5 && s.a > TOUCH_G));
   if (lost) { out.lost = true; out.lostAt = lost.t; }
@@ -933,11 +941,23 @@ function analyse(samples, mode, level, lostAt, stage, meta={}){
   out.pass = !out.lost && out.score >= 70 && out.tilt <= L.tilt && (L.settle == null || out.settle <= L.settle);
   return out;
 }
+// Hip dip. For Plant & Stick: pelvis pitch change in the first 0.3 s after landing. For kicks, the swing and
+// follow-through tip the pelvis on purpose, so measure only the drift across the finish window, after the follow-through.
+const sagAt = (samples, tt) => { const w = samples.filter(s => Math.abs(s.t - tt) <= 0.05 && s.sag != null);
+  return w.length ? w.reduce((a,s) => a + s.sag, 0) / w.length : samples.reduce((b,s) => Math.abs(s.t-tt) < Math.abs(b.t-tt) ? s : b).sag; };
+const hipDip = (samples, t0, kick) => kick ? Math.abs(sagAt(samples, t0 + FIN_END) - sagAt(samples, t0 + FIN_START))
+                                           : Math.abs(sagAt(samples, t0 + 0.3) - sagAt(samples, t0));
 function analyseBalanceKick(samples, out, L, meta={}){
   const end = samples[samples.length-1].t;
   const cueT = meta.cueT != null ? meta.cueT : KICK_CUE, s0 = (meta.liftT != null ? meta.liftT : 0.2) + SETTLE_IN;
   let kk = null; // kick = biggest hip rotation-rate peak after the cue
-  samples.forEach(s => { if (s.t >= cueT - 0.2 && s.t <= end - FIN_END && s.rr >= 60 && (!kk || s.rr > kk.rr)) kk = s; });
+  const inWin = s => s.t >= cueT - 0.2 && s.t <= Math.min(end - FIN_END, cueT + KICK_WAIT);
+  samples.forEach(s => { if (inWin(s) && s.rr >= KICK_RR && (!kk || s.rr > kk.rr)) kk = s; });
+  if (!kk){   // a softer kick still counts if it clearly stands out from the hold before the cue
+    const pre = samples.filter(s => s.t >= s0 && s.t < cueT - 0.2).map(s => s.rr).sort((a,b) => a-b);
+    const base = pre.length ? pre[Math.floor(pre.length/2)] : 10;
+    samples.forEach(s => { if (inWin(s) && s.rr >= Math.max(KICK_SOFT_RR, 3*base) && (!kk || s.rr > kk.rr)) kk = s; });
+  }
   const preRef = meanVec(samples.filter(s => s.t >= s0 && s.t <= cueT).map(s => s.u)) || samples[0].u;
   if (!kk){ samples.forEach(s => s.dev = angBetween(s.u, preRef)); return {...out, error:'No kick detected. Kick through firmly after the "Kick" cue.'}; }
   const tk = kk.t; out.kickT = tk;
@@ -949,8 +969,7 @@ function analyseBalanceKick(samples, out, L, meta={}){
   const band = L.tilt * 1.5; out.band = band;
   let lastOut = tk; samples.forEach(s => { if (s.t >= tk && s.t <= tk + FIN_END && s.dev > band) lastOut = s.t; });
   out.settle = (lastOut - tk) * 1000; out.settledT = lastOut; out.neverSettled = lastOut >= tk + FIN_END - 0.05;
-  const at = tt => samples.reduce((b,s) => Math.abs(s.t-tt) < Math.abs(b.t-tt) ? s : b);
-  out.collapse = Math.abs(at(tk+0.3).sag - at(tk).sag);
+  out.collapse = hipDip(samples, tk, true);
   const lost = samples.find(s => s.t >= s0 && (s.t < tk - 0.3 || (s.t > tk + 0.8 && s.t <= tk + FIN_END)) && (s.dev > LOSS_TILT || s.a > TOUCH_G));
   if (lost){ out.lost = true; out.lostAt = lost.t; }
   out.subs = {tilt:subScore(out.tilt,ZONES.tilt), wobble:subScore(out.wobble,ZONES.wobble), settle:subScore(out.settle,ZONES.settle), collapse:subScore(out.collapse,ZONES.collapse)};
@@ -968,7 +987,7 @@ function cueCore(r){
   const keys = Object.keys(r.subs).sort((a,b) => r.subs[a] - r.subs[b]);
   let weakest = keys[0];
   if (r.subs[weakest] >= 90 || (r.pass && r.score >= 90 && r.subs[weakest] >= 70)) return S.age==='junior' ? 'Superstar balance! Every star lit up!' : 'Elite rep. Rock-solid plant leg, keep it up.';
-  if (r.pass && r.score >= 85 && r.subs[weakest] >= 60) return 'Great rep!';
+  if (r.pass && r.score >= 85) return 'Great rep!';
   // don't give the same tip three reps running: move to the next-weakest area if it's also below par
   const recent = cueCore.last || [];
   if (recent.length >= 2 && recent.every(k => k === weakest) && keys[1] && r.subs[keys[1]] < 85) weakest = keys[1];
@@ -991,12 +1010,12 @@ async function recordRep(mode, level, stage){
   const start = performance.now(), now = () => (performance.now() - start)/1000;
   // Statue and Balance Kick run from the detected lift; the other modes use a fixed window
   const endAt = () => kind==='statue' ? (rec.liftT == null ? Infinity : rec.liftT + SETTLE_IN + LEVELS[level].hold)
-                    : kind==='balkick' ? (rec.cueT == null ? Infinity : rec.cueT + 0.35 + FIN_END + 0.6 + ballExtra)
+                    : kind==='balkick' ? (rec.cueT == null ? Infinity : rec.kickT != null ? rec.kickT + 0.4 + FIN_END + 0.5 + ballExtra : rec.cueT + KICK_WAIT + FIN_END + 0.2)
                     : windowFor(mode, stage, level);
   while (now() < endAt() && now() < LIFT_WAIT + 40){
     if (stopReq) break;
     if (kind==='balkick' && rec.cueT == null && rec.liftT != null && now() >= rec.liftT + KICK_AFTER_LIFT){
-      rec.cueT = now(); beep(990,250); buzz(150); say('Kick'); $('liveBig').textContent = 'Kick!'; }
+      rec.cueT = now(); beep(990,250); buzz(150); sayInterrupt('Kick'); $('liveBig').textContent = 'Kick!'; }
     if (rec.lostAt){ beep(220,400); buzz([100,80,100]); break; }
     if (kind==='statue') $('liveBig').textContent = rec.liftT == null ? 'Lift' : Math.ceil(endAt() - now());
     await sleep(50);
