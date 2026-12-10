@@ -112,6 +112,15 @@
   #modeSection > summary .edit{display:inline} #modeSection > summary .hide-lbl{display:none}
   #modeSection.expanded > summary .edit{display:none} #modeSection.expanded > summary .hide-lbl{display:inline}
   #modeSection:not(.expanded) .mode-card:not(.on){display:none}
+  /* hidden: the selected mode shrinks to its slim row too; tap it (or Change) to show the full list */
+  #modeSection:not(.expanded) .mode-card.on{padding:8px 12px}
+  #modeSection:not(.expanded) .mode-card.on .mode-head{align-items:center}
+  #modeSection:not(.expanded) .mode-card.on .mode-head img.thumb,#modeSection:not(.expanded) .mode-card.on .mode-head svg.demo-svg{width:40px;height:40px;border-width:2px}
+  #modeSection:not(.expanded) .mode-card.on .mode-head .note:not(.sel-stage),#modeSection:not(.expanded) .mode-card.on .done-badge,#modeSection:not(.expanded) .mode-card.on .mode-body{display:none}
+  #modeSection:not(.expanded) .mode-card.on .mode-head b{font-size:15px}
+  #modeSection:not(.expanded) .mode-card.on .sel-stage{font-size:13px}
+  #modeSection:not(.expanded) .mode-card.on .badge.sel{display:none}
+  #modeSection:not(.expanded) .mode-card.open .chev{transform:rotate(180deg)}
   .mode-card.locked{opacity:.55;cursor:pointer} .mode-card.locked .mode-head svg.demo-svg,.mode-card.locked img.thumb{filter:grayscale(1)}
   .mode-card.locked .lockmsg{color:var(--warn)}
   svg.lock{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;vertical-align:-1px;margin-right:3px}
@@ -219,7 +228,7 @@
   .btn{border-radius:99px;padding:18px;color:var(--onacc);font-weight:800;font-size:18px}
   .btn.ghost{border:1px solid var(--line);color:var(--ink)}
   .btn.small{font-size:14px;padding:12px}
-  #startBtn{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+  #startBtn{box-shadow:0 10px 30px rgba(0,0,0,.45)}
   .stat,.bar,.demo-svg,.vid-wrap,.vid-wrap video,.mode-head svg,.badge{background:var(--well)}
   .stat{border-radius:16px}
   .mode-card{padding:14px;border:2px solid transparent;position:relative}
@@ -1799,7 +1808,7 @@ function renderModes(){
         <h3>Common mistakes</h3><ul class="plain">${m.mistakes.map(s=>`<li>${s}</li>`).join('')}</ul>
         <div class="tip"><b>Tip:</b> ${m.tip}</div></details>
       </div>` : '';
-    const sub = sel && kick ? `<div class="note" style="color:var(--acc)">Stage: ${STAGES[S.stage].name}</div>` : kick ? '<div class="note">3 stages: stationary, one step, on the run</div>' : basics && sel ? `<div class="note" style="color:var(--acc)">Stage: ${MODES[bm].name}</div>` : basics ? '<div class="note">2 stages: Statue, then Plant &amp; Stick</div>' : '';
+    const sub = sel && kick ? `<div class="note sel-stage" style="color:var(--acc)">Stage: ${STAGES[S.stage].name}</div>` : kick ? '<div class="note">3 stages: stationary, one step, on the run</div>' : basics && sel ? `<div class="note sel-stage" style="color:var(--acc)">Stage: ${MODES[bm].name}</div>` : basics ? '<div class="note">2 stages: Statue, then Plant &amp; Stick</div>' : '';
     const doneToday = modeCompleteToday(k);
     return `<div class="mode-card ${sel?'on':'mini'} ${open?'open':''} ${doneToday?'complete':''}" data-mode="${k}">
       <div class="mode-head"><span class="thumb-wrap">${thumbImg(k)}${doneToday ? '<span class="done-badge">✓ Complete</span>' : ''}</span>
@@ -1822,6 +1831,7 @@ function renderModes(){
         stageMsg = `${STAGES[sb.dataset.stage].name} is locked. Pass 8 of your last 10 reps at ${prev} to unlock it.`; renderModes(); return; }
       stageMsg = ''; S.stage = sb.dataset.stage; renderModes(); syncSeg(); renderProgress(); return; }
     if (!e.target.closest('.mode-head')) return;            // clicks inside the open card's body don't toggle it
+    if (!$('modeSection').classList.contains('expanded')){ $('modeSection').classList.add('expanded'); return; }   // slim selected row: show the full list
     const k = c.dataset.mode;
     if (openMode === k){ openMode = null; renderModes(); return; }   // tap the header again to minimise
     S.mode = k === 'basics' ? (isBasics(S.mode) ? S.mode : 'statue') : k; openMode = k; stageMsg = ''; renderModes(); syncSeg(); renderProgress();
