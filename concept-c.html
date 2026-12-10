@@ -108,6 +108,10 @@
   details.section > summary .edit{font-size:13px;color:var(--acc)} details.section[open] > summary .edit{display:none}
   details.section > summary .hide-lbl{display:none;font-size:13px;color:var(--acc)} details.section[open] > summary .hide-lbl{display:inline}
   details.section[open] #modeSummary{display:none!important}
+  /* Choose a mode: "Hide" keeps the selected mode's tile and hides the rest; "Change" shows them all again */
+  #modeSection > summary .edit{display:inline} #modeSection > summary .hide-lbl{display:none}
+  #modeSection.expanded > summary .edit{display:none} #modeSection.expanded > summary .hide-lbl{display:inline}
+  #modeSection:not(.expanded) .mode-card:not(.on){display:none}
   .mode-card.locked{opacity:.55;cursor:pointer} .mode-card.locked .mode-head svg.demo-svg,.mode-card.locked img.thumb{filter:grayscale(1)}
   .mode-card.locked .lockmsg{color:var(--warn)}
   svg.lock{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;vertical-align:-1px;margin-right:3px}
@@ -161,6 +165,24 @@
   .done-badge{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;background:var(--ok,#2fbf71);color:#03210f;font-size:10.5px;font-weight:800;line-height:1;padding:4px 7px;border-radius:99px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
   .mode-card.complete{border-color:var(--ok,#2fbf71)}
   .st-done{color:var(--ok,#2fbf71);font-weight:800}
+  /* minimised mode tiles: only the selected mode shows its full tile */
+  .mode-card.mini{padding:8px 12px}
+  .mode-card.mini .mode-head{align-items:center}
+  .mode-card.mini .mode-head img.thumb,.mode-card.mini .mode-head svg.demo-svg{width:40px;height:40px;border-width:2px}
+  .mode-card.mini .mode-head .note,.mode-card.mini .done-badge{display:none}
+  .mode-card.mini .mode-head b{font-size:15px}
+  .mini-done{color:var(--ok,#2fbf71);font-weight:800;font-size:12px;margin-left:6px;white-space:nowrap}
+  /* week tracker */
+  .week{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:12px;cursor:pointer}
+  .week .wk-title{font-size:12px;font-weight:700;color:var(--quiet);letter-spacing:.04em;text-transform:uppercase;margin-right:2px;line-height:1.2}
+  .week .wk-title b{display:block;color:var(--ink);font-size:15px;letter-spacing:0;text-transform:none}
+  .week .days{display:flex;gap:5px}
+  .wd{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:var(--quiet);flex:none}
+  .wd.today{border-color:var(--acc);color:var(--ink)}
+  .wd.future{opacity:.45}
+  .wd.done{background:var(--ok,#2fbf71);border-color:var(--ok,#2fbf71);color:#03210f}
+  .wd.done svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+  @media (max-width:360px){ .wd{width:26px;height:26px;font-size:11px} .week .days{gap:3px} }
   .today-row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
   .today-row.done{border-color:var(--ok,#2fbf71)}
   .today-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
@@ -327,11 +349,12 @@
   <div class="hero" id="hero"></div>
 
   <div id="progress" class="note" style="margin:12px 4px 0"></div>
+  <div class="week" id="weekTrack" role="button" tabindex="0" aria-label="This week's training. Open today's training"></div>
   <div class="page-links">
     <button class="page-link" id="todayBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="18" rx="2.5"/><path d="M8 9l1.6 1.6L12.5 7.7M8 15l1.6 1.6 2.9-2.9M14.5 9.5H17M14.5 15.5H17"/></svg><span><b>Today's training</b><small id="todaySummary"></small></span></button>
     <button class="page-link" id="achBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span><b>Achievements</b><small id="achSummary"></small></span></button>
   </div>
-  <details class="section" id="modeSection">
+  <details class="section" id="modeSection" open>
     <summary><span><span class="sec-title">Choose a mode</span><span class="note" id="modeSummary" style="display:block;margin:0"></span></span><span class="edit">Change</span><span class="hide-lbl">Hide</span></summary>
     <div id="modeCards"></div>
   </details>
@@ -1227,7 +1250,23 @@ function recordDaily(){
     localStorage.setItem('nxtplay-plb-days', JSON.stringify(log)); } catch(e){}
   return !before && modeCompleteToday(k, d) ? 'Complete for today!' : null;
 }
+// Week tracker: Sun to Sat, a green tick on each day at least one mode was completed
+function renderWeek(){
+  const el = $('weekTrack'); if (!el) return;
+  const log = dayLog(), now = new Date(), t = dayStr(now), start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+  const tick = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  let n = 0;
+  const days = ['S','M','T','W','T','F','S'].map((L, i) => {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), k = dayStr(d);
+    const done = !!(log[k] && log[k].complete && log[k].complete.length) || (k === t && DAILY_MODES.some(m => modeOpen(m) && modeCompleteToday(m)));
+    if (done) n++;
+    const full = d.toLocaleDateString('en-AU', {weekday:'long'});
+    return `<span class="wd${done ? ' done' : ''}${k === t ? ' today' : ''}${k > t ? ' future' : ''}" title="${full}${done ? ': completed' : ''}" aria-label="${full}${done ? ', completed' : ''}">${done ? tick : L}</span>`;
+  }).join('');
+  el.innerHTML = `<span class="wk-title">This week<b>${n} day${n === 1 ? '' : 's'}</b></span><span class="days">${days}</span>`;
+}
 function renderToday(){
+  try { renderWeek(); } catch(e){}
   const el = $('todayList'); if (!el) return;
   const d = loadDaily(), open = DAILY_MODES.filter(k => modeOpen(k) && !(k === 'smartkick' && !testAll() && !modeOpen(k)));
   const done = open.filter(k => modeCompleteToday(k, d)).length;
@@ -1803,7 +1842,7 @@ function renderModes(){
     const basics = k === 'basics', bm = isBasics(S.mode) ? S.mode : 'statue';
     const sel = basics ? isBasics(S.mode) : S.mode === k, open = openMode === k, kick = isKick(k), locked = !modeOpen(k);
     const m = basics ? {...modeInfo(bm), name:BASICS.name, level:1, tag:BASICS.tag, what:BASICS.what} : modeInfo(k, S.stage);
-    if (locked) return `<div class="mode-card locked" data-mode="${k}">
+    if (locked) return `<div class="mode-card locked${lockMsgFor === k ? '' : ' mini'}" data-mode="${k}">
       <div class="mode-head">${thumbImg(k)}
         <div style="flex:1"><b>${m.name}</b><span class="badge"><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Level ${m.level}</span>
         <div class="note" style="font-size:14px">${m.tag}</div>
@@ -1828,12 +1867,12 @@ function renderModes(){
       </div>` : '';
     const sub = sel && kick ? `<div class="note" style="color:var(--acc)">Stage: ${STAGES[S.stage].name}</div>` : kick ? '<div class="note">3 stages: stationary, one step, on the run</div>' : basics && sel ? `<div class="note" style="color:var(--acc)">Stage: ${MODES[bm].name}</div>` : basics ? '<div class="note">2 stages: Statue, then Plant &amp; Stick</div>' : '';
     const doneToday = modeCompleteToday(k);
-    return `<div class="mode-card ${sel?'on':''} ${open?'open':''} ${doneToday?'complete':''}" data-mode="${k}">
+    return `<div class="mode-card ${sel?'on':'mini'} ${open?'open':''} ${doneToday?'complete':''}" data-mode="${k}">
       <div class="mode-head"><span class="thumb-wrap">${thumbImg(k)}${doneToday ? '<span class="done-badge">✓ Complete</span>' : ''}</span>
-        <div style="flex:1"><b>${m.name}</b><span class="badge">Level ${m.level}+</span>${sel ? '<span class="badge sel">Selected</span>' : ''}
+        <div style="flex:1"><b>${m.name}</b>${sel ? '' : doneToday ? '<span class="mini-done">✓ Complete</span>' : ''}<span class="badge">Level ${m.level}+</span>${sel ? '<span class="badge sel">Selected</span>' : ''}
         <div class="note" style="font-size:14px">${m.tag}</div>${sub}</div>
         <span class="chev" aria-hidden="true">${open ? '⌃' : '⌄'}</span></div>${body}</div>`;
-  }).join('') + `<div class="mode-card soon">
+  }).join('') + `<div class="mode-card soon mini">
       <div class="mode-head"><div><b>Balance Kicking Drill</b><span class="badge">Coming later</span>
       <div class="note" style="font-size:14px">Kick at a target on your own, or kick back and forth with a partner while you both stay balanced on your plant leg. Unlocks once Balance Kick is passing.</div></div></div></div>`;
   wrap.querySelectorAll('.mode-card[data-mode]').forEach(c => c.addEventListener('click', e => {
@@ -1949,6 +1988,9 @@ function syncSeg(){
   document.querySelectorAll('.seg[data-key=level] button').forEach(b => b.classList.toggle('locked', +b.dataset.v > maxLevel()));
   $('modeSummary').textContent = `${I.name}${I.stageName ? ': ' + I.stageName : ''}`;
 }
+$('modeSection').querySelector('summary').addEventListener('click', e => { e.preventDefault(); $('modeSection').classList.toggle('expanded'); });
+$('weekTrack').onclick = () => $('todayBtn').click();
+$('weekTrack').onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); $('todayBtn').click(); } };
 $('testAllChk').onchange = e => { try { localStorage.setItem('nxtplay-plb-testall', e.target.checked ? '1' : '0'); } catch(err){} enforceLocks(); syncSeg(); renderModes(); renderProgress(); };
 $('guideChk').onchange = e => { S.guide = e.target.checked; syncSeg(); saveProfile(); };
 // ---------- Profile (About you) ----------
