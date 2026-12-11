@@ -1483,7 +1483,7 @@ function renderToday(){
   const el = $('todayList'); if (!el) return;
   const d = loadDaily(), open = DAILY_MODES.filter(k => modeOpen(k) && !(k === 'smartkick' && !testAll() && !modeOpen(k)));
   const done = open.filter(k => modeCompleteToday(k, d)).length;
-  $('todaySummary').textContent = `${done} of ${open.length} mode${open.length === 1 ? '' : 's'} completed today`;
+  $('todaySummary').textContent = `${done} mode${done === 1 ? '' : 's'} completed today`;
   try { renderAchSummary(); } catch(e){}
   const tick = on => `<i class="tk${on ? ' on' : ''}" aria-hidden="true">${on ? '✓' : ''}</i>`;
   const anySets = (loadSetLog()[todayStr()] || []).length;
