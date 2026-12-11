@@ -193,6 +193,37 @@
   .wd{font-size:14px}
   .wd.done svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
   @media (max-width:360px){ .wd{width:32px;height:32px;font-size:12px} }
+  /* daily recap */
+  .rc-date{color:var(--quiet);font-size:14px;margin:-6px 0 12px}
+  .rc-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .rc-stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+  .rc-stat b{display:block;font-size:22px;font-weight:800;line-height:1.1} .rc-stat span{font-size:11px;color:var(--quiet);text-transform:uppercase;letter-spacing:.05em}
+  .rc-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .rc-card h3{margin:0 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--quiet)}
+  .rc-card p{margin:4px 0;font-size:14px;line-height:1.45}
+  .rc-feet{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rc-foot{border:1px solid var(--line);border-radius:12px;padding:8px 10px} .rc-foot b{font-size:15px} .rc-foot small{display:block;color:var(--quiet);font-size:12px;margin-top:2px}
+  .rc-foot.weak{border-color:var(--warn)}
+  table.rc-tab{width:100%;border-collapse:collapse;font-size:13px} .rc-tab th{text-align:left;color:var(--quiet);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:4px 4px 6px}
+  .rc-tab td,.rc-tab th{text-align:left} .rc-tab td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top} .rc-tab td.n,.rc-tab th.n{text-align:right;white-space:nowrap} .rc-tab td:first-child{white-space:nowrap}
+  .rc-tab td:first-child:not(:only-child){white-space:normal}
+  .rc-chips{display:flex;flex-wrap:wrap;gap:6px} .rc-chip{font-size:12px;font-weight:700;border-radius:99px;padding:4px 10px;background:var(--ok,#2fbf71);color:#03210f}
+  .rc-bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0} .rc-bar span:first-child{width:62px;color:var(--quiet)}
+  .rc-bar i{flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:block} .rc-bar i em{display:block;height:100%;background:var(--acc);border-radius:99px}
+  .rc-bar b{width:28px;text-align:right}
+  .rc-actions{display:flex;gap:8px;margin-top:6px} .rc-actions .btn{margin:0}
+  .rc-foot-note{font-size:12px;color:var(--quiet);text-align:center;margin-top:8px}
+  #printArea{display:none}
+  @media print{
+    @page{margin:14mm}
+    body.printing > *:not(#printArea){display:none!important}
+    body.printing{background:#fff!important}
+    body.printing #printArea{display:block!important;color:#111;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    #printArea *{color:#111!important;background:transparent!important;border-color:#bbb!important;box-shadow:none!important}
+    #printArea .rc-chip{border:1px solid #2fbf71!important} #printArea .rc-bar i{background:#e5e5e5!important} #printArea .rc-bar i em{background:#4A9BFF!important}
+    #printArea .no-print{display:none!important} #printArea .rc-card,#printArea .rc-stat{break-inside:avoid}
+    #printArea h2{font-size:22px;margin:0 0 4px}
+  }
   .today-row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
   .today-row.done{border-color:var(--ok,#2fbf71)}
   .today-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
@@ -320,6 +351,13 @@
   <div id="todayList"></div>
 </section>
 
+<!-- DAILY RECAP: its own page, can be saved as a PDF -->
+<section id="recap" class="hidden">
+  <div class="settings-head"><button class="back-btn" id="recapBack" aria-label="Back to today's training">‹ Back</button><h2>Daily recap</h2></div>
+  <div id="recapBody"></div>
+</section>
+<div id="printArea"></div>
+
 <!-- ACHIEVEMENTS: its own page -->
 <section id="achieve" class="hidden">
   <div class="settings-head"><button class="back-btn page-back" aria-label="Back to the home screen">‹ Back</button><h2>Achievements</h2></div>
@@ -363,6 +401,11 @@
     <h2>Set results <span class="pill" id="resMode"></span></h2>
     <div id="unlockMsg" class="status hidden" style="color:var(--acc);font-weight:700"></div>
     <table id="repTable"></table>
+    <div class="row set-csv">
+      <button class="btn ghost small" id="copyBtn">Copy set CSV</button>
+      <button class="btn ghost small" id="dlBtn">Download set CSV</button>
+    </div>
+    <div class="note" id="copyMsg"></div>
     <div id="ballSummary" class="tip hidden-empty"></div>
     <p class="note">Tap a rep to plot it. Score = 0.40 tilt + 0.25 wobble + 0.25 settle + 0.10 hip dip (Statue: 0.65 tilt + 0.35 wobble). Pass = score of 70 or more plus the level's tilt and settle targets.</p>
   </div>
@@ -372,10 +415,7 @@
     <p class="note"><span style="color:var(--blue)">Blue</span> = hip tilt from hold reference (&deg;). <span style="color:var(--warn)">Amber</span> = linear acceleration (g). Grey dashed = leg lift detected (Statue, Balance Kick). Green line = foot plant (or the kick, in Balance Kick), green dashed = settled, blue dashed = ball contact (smart footy), grey band = level tilt band over the scored finish window.</p>
     <div id="repDetail" class="note"></div>
     <div class="row">
-      <button class="btn ghost small" id="copyBtn">Copy rep CSV</button>
-      <button class="btn ghost small" id="dlBtn">Download rep CSV</button>
     </div>
-    <div class="note" id="copyMsg"></div>
   </div>
   <button class="btn" id="againBtn">Back to setup</button>
 </section>
@@ -899,7 +939,8 @@ function analyse(samples, mode, level, lostAt, stage, meta={}){
     out.pass = !out.lost && out.score >= 70 && out.tilt <= L.tilt;
     return out;
   }
-  // Plant & Stick / one-step and run kicks: plant = largest accel peak with a full finish window after it
+  if (isKick(mode)) return analyseMovingKick(samples, out, L, end);
+  // Plant & Stick: plant = largest accel peak with a full finish window after it
   let pk = null;
   samples.forEach((s,i) => {
     if (s.t < 0.3 || s.t > end - FIN_END) return;
@@ -942,6 +983,36 @@ const sagAt = (samples, tt) => { const w = samples.filter(s => Math.abs(s.t - tt
   return w.length ? w.reduce((a,s) => a + s.sag, 0) / w.length : samples.reduce((b,s) => Math.abs(s.t-tt) < Math.abs(b.t-tt) ? s : b).sag; };
 const hipDip = (samples, t0, kick) => kick ? Math.abs(sagAt(samples, t0 + FIN_END) - sagAt(samples, t0 + FIN_START))
                                            : Math.abs(sagAt(samples, t0 + 0.3) - sagAt(samples, t0));
+// One-step and run-in kicks: step, plant, kick, then hold the finish. The kick swing and follow-through move the
+// pelvis a lot on purpose, so (like Balance Kick) the scored finish starts after the kick, not at the plant.
+function analyseMovingKick(samples, out, L, end){
+  // kick = biggest hip rotation-rate peak that still has a full finish window after it
+  let kk = null;
+  samples.forEach(s => { if (s.t >= 0.3 && s.t <= end - FIN_END && s.rr >= KICK_SOFT_RR && (!kk || s.rr > kk.rr)) kk = s; });
+  if (!kk){ samples.forEach(s => s.dev = angBetween(s.u, samples[0].u)); return {...out, error:'No kick detected.'}; }
+  const tk = kk.t; out.kickT = tk;
+  // plant = the foot strike just before the kick (biggest accel peak in the 0.8 s before it)
+  let pk = null;
+  samples.forEach((s,i) => { const prev = samples[i-1], next = samples[i+1];
+    if (s.t >= tk - 0.8 && s.t <= tk + 0.1 && prev && next && s.a >= prev.a && s.a >= next.a && s.a >= PLANT_SOFT_G && (!pk || s.a > pk.a)) pk = s; });
+  if (pk) out.plantT = pk.t;
+  const fin = samples.filter(s => s.t >= tk + FIN_START && s.t <= tk + FIN_END);
+  const ref = meanVec(fin.map(s => s.u)) || samples[0].u;
+  samples.forEach(s => { s.dev = angBetween(s.u, ref); s.sag = components(s.u, ref).sag; });
+  out.ref = ref; out.windowStart = tk + FIN_START; out.windowEnd = tk + FIN_END;
+  out.tilt = rms(fin.map(s => s.dev)); out.wobble = rms(fin.map(s => s.rr));
+  const band = L.tilt * 1.5; out.band = band;
+  let lastOut = tk; samples.forEach(s => { if (s.t >= tk && s.t <= tk + FIN_END && s.dev > band) lastOut = s.t; });
+  out.settle = (lastOut - tk) * 1000; out.settledT = lastOut; out.neverSettled = lastOut >= tk + FIN_END - 0.05;
+  out.collapse = hipDip(samples, tk, true);
+  // balance lost: a big lean away from the finish posture once the follow-through is over (stepping off afterwards is fine)
+  const lost = samples.find(s => s.t > tk + 0.8 && s.t <= tk + FIN_END && s.dev > LOSS_TILT + 5);
+  if (lost){ out.lost = true; out.lostAt = lost.t; }
+  out.subs = {tilt:subScore(out.tilt,ZONES.tilt), wobble:subScore(out.wobble,ZONES.wobble), settle:subScore(out.settle,ZONES.settle), collapse:subScore(out.collapse,ZONES.collapse)};
+  out.score = out.lost ? 0 : 0.40*out.subs.tilt + 0.25*out.subs.wobble + 0.25*out.subs.settle + 0.10*out.subs.collapse;
+  out.pass = !out.lost && out.score >= 70 && out.tilt <= L.tilt && (L.settle == null || out.settle <= L.settle);
+  return out;
+}
 function analyseBalanceKick(samples, out, L, meta={}){
   const end = samples[samples.length-1].t;
   const cueT = meta.cueT != null ? meta.cueT : KICK_CUE, s0 = (meta.liftT != null ? meta.liftT : 0.2) + SETTLE_IN;
@@ -1074,7 +1145,7 @@ async function runSet(){
     res.samples = r.samples; res.n = i;
     if (mode === 'smartkick') attachBall(res);
     setResults.push(res);
-    const cue = cueFor(res); $('liveStatus').textContent = cue;
+    const cue = cueFor(res); $('liveStatus').textContent = cue; res.cue = cue; res.foot = S.foot;
     $('liveBig').textContent = res.error ? '!' : Math.round(res.score);
     await say((res.error ? '' : `Score ${Math.round(res.score)}. `) + cue);
     if (i < S.reps) { $('liveBig').textContent='Rest'; const fetch = isKick(mode) && KICK_TYPES[mode].ball; $('liveTip').textContent = fetch ? 'Grab your footy and get back to your start spot' : ''; await pause(fetch ? 8000 : 3000); }
@@ -1082,6 +1153,90 @@ async function runSet(){
   finish();
 }
 const LOCK_MSG = 'The screen locked or the app was hidden during the set, which pauses the sensors, so the set stopped.';
+// ---------- Set log (rep summaries, for the daily recap; stored on this phone only) ----------
+const SETLOG_KEY = 'nxtplay-plb-sets';
+function loadSetLog(){ try { return JSON.parse(localStorage.getItem(SETLOG_KEY) || '{}'); } catch(e){ return {}; } }
+function saveSetLog(results){
+  try {
+    const log = loadSetLog(), t = todayStr(), r0 = results[0];
+    const r1 = x => x == null || isNaN(x) ? null : Math.round(x * 10) / 10;
+    (log[t] = log[t] || []).push({at: Date.now(), mode: r0.mode, stage: isKick(r0.mode) ? r0.stage : null, foot: r0.foot || S.foot, level: r0.level,
+      planned: S.reps, full: results.length >= S.reps && !interruptedByLock,
+      reps: results.map(r => ({s: r.error || r.score == null ? null : Math.round(r.score), p: r.pass ? 1 : 0, e: r.error || null, l: r.lost ? 1 : 0, c: r.cue || '',
+        sub: r.subs ? Object.fromEntries(Object.entries(r.subs).map(([k, v]) => [k, Math.round(v)])) : null, tilt: r1(r.tilt), wob: r1(r.wobble), set: r1(r.settle), dip: r1(r.collapse)}))});
+    const keys = Object.keys(log).sort(); while (keys.length > 45) delete log[keys.shift()];
+    localStorage.setItem(SETLOG_KEY, JSON.stringify(log));
+  } catch(e){}
+}
+const exName = (mode, stage) => isKick(mode) ? `${KICK_TYPES[mode].name} · ${STAGES[stage].name}` : `Balance Basics · ${MODES[mode].name}`;
+const footName = f => f === 'R' ? 'Right foot' : 'Left foot';
+const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const AREA = {tilt:'Hip tilt', wobble:'Wobble', settle:'Settle', collapse:'Hip dip'};
+function recapHTML(day){
+  const sets = (loadSetLog()[day] || []), d = new Date(day + 'T12:00:00');
+  const dateTxt = d.toLocaleDateString('en-AU', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  const head = `<div class="rc-date">${dateTxt}</div>`;
+  if (!sets.length) return head + `<div class="rc-card"><p>No sets recorded yet today. Finish a set and your recap will build up here.</p></div>`;
+  const reps = sets.flatMap(st => st.reps.map(r => ({...r, mode: st.mode, stage: st.stage, foot: st.foot})));
+  const scored = reps.filter(r => r.s != null), passed = reps.filter(r => r.p).length;
+  const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
+  const best = scored.length ? scored.reduce((b, r) => r.s > b.s ? r : b) : null;
+  const perfect = sets.filter(st => st.full && st.reps.every(r => r.p)).length;
+  const stats = `<div class="rc-stats">
+    <div class="rc-stat"><b>${sets.length}</b><span>Sets</span></div><div class="rc-stat"><b>${reps.length}</b><span>Reps</span></div>
+    <div class="rc-stat"><b>${passed}</b><span>Passed</span></div><div class="rc-stat"><b>${reps.length ? Math.round(passed / reps.length * 100) : 0}%</b><span>Pass rate</span></div></div>`;
+  // modes completed today
+  const done = ((dayLog()[day] || {}).complete || []);
+  const modesCard = `<div class="rc-card"><h3>Completed today</h3>${done.length ? `<div class="rc-chips">${done.map(k => `<span class="rc-chip">✓ ${esc(dailyName(k))}</span>`).join('')}</div>`
+    : '<p>No modes completed yet. Pass a full set at every stage on both feet to complete a mode.</p>'}</div>`;
+  // feet
+  const foot = f => { const r = reps.filter(x => x.foot === f), sc = r.filter(x => x.s != null).map(x => x.s); return {n: r.length, p: r.filter(x => x.p).length, avg: avg(sc)}; };
+  const R = foot('R'), Lf = foot('L');
+  const weak = R.avg != null && Lf.avg != null && Math.abs(R.avg - Lf.avg) >= 5 ? (R.avg < Lf.avg ? 'R' : 'L') : null;
+  const fBox = (f, x) => `<div class="rc-foot${weak === f ? ' weak' : ''}"><b>${footName(f)}</b><small>${x.n ? `${x.p} of ${x.n} passed · avg score ${x.avg ?? '–'}` : 'No reps'}</small></div>`;
+  const feetCard = `<div class="rc-card"><h3>Feet</h3><div class="rc-feet">${fBox('R', R)}${fBox('L', Lf)}</div>
+    ${weak ? `<p style="margin-top:8px">Your <b>${footName(weak).toLowerCase()}</b> was the weaker side today (avg ${weak === 'R' ? R.avg : Lf.avg} vs ${weak === 'R' ? Lf.avg : R.avg}). Start tomorrow on that foot.</p>`
+      : R.n && Lf.n ? '<p style="margin-top:8px">Both feet were evenly matched today.</p>' : `<p style="margin-top:8px">Only your ${footName(R.n ? 'R' : 'L').toLowerCase()} was trained today. Both feet are needed to complete a mode.</p>`}</div>`;
+  // by exercise
+  const groups = {}; reps.forEach(r => { const k = exName(r.mode, r.stage); (groups[k] = groups[k] || {R: [], L: []})[r.foot].push(r); });
+  const cell = a => a.length ? `${a.filter(x => x.p).length}/${a.length}<br><small style="color:var(--quiet)">best ${Math.max(...a.map(x => x.s ?? 0))}</small>` : '–';
+  const exCard = `<div class="rc-card"><h3>By exercise</h3><table class="rc-tab"><tr><th>Exercise</th><th class="n">Right</th><th class="n">Left</th></tr>${Object.entries(groups).map(([k, g]) =>
+    `<tr><td>${esc(k)}</td><td class="n">${cell(g.R)}</td><td class="n">${cell(g.L)}</td></tr>`).join('')}</table></div>`;
+  // focus areas (average sub-scores across scored reps)
+  const areas = Object.keys(AREA).map(k => ({k, v: avg(scored.filter(r => r.sub && r.sub[k] != null).map(r => r.sub[k]))})).filter(a => a.v != null);
+  const sorted = [...areas].sort((a, b) => a.v - b.v), focus = sorted[0], strong = sorted[sorted.length - 1];
+  const tip = focus && CUES[focus.k] ? CUES[focus.k][S.age] : '';
+  const focusCard = areas.length ? `<div class="rc-card"><h3>Balance breakdown</h3>${areas.map(a => `<div class="rc-bar"><span>${AREA[a.k]}</span><i><em style="width:${a.v}%"></em></i><b>${a.v}</b></div>`).join('')}
+    ${focus && focus.v < 85 ? `<p style="margin-top:8px"><b>Main focus: ${AREA[focus.k].toLowerCase()}.</b> ${esc(typeof tip === 'string' ? tip : '')}</p>` : '<p style="margin-top:8px"><b>Every area scored 85 or more. Elite day!</b></p>'}
+    ${strong && strong !== focus ? `<p>Strongest area: ${AREA[strong.k].toLowerCase()} (${strong.v}).</p>` : ''}</div>` : '';
+  // highlights + set list
+  const hl = `<div class="rc-card"><h3>Highlights</h3>${best ? `<p>Best rep: <b>${best.s}</b> (${esc(exName(best.mode, best.stage))}, ${footName(best.foot).toLowerCase()})</p>` : ''}
+    <p>Average score: <b>${avg(scored.map(r => r.s)) ?? '–'}</b>${perfect ? ` · Perfect sets: <b>${perfect}</b>` : ''}</p></div>`;
+  const setsCard = `<div class="rc-card"><h3>Sets</h3><table class="rc-tab"><tr><th>Time</th><th>Exercise</th><th class="n">Passed</th><th class="n">Best</th></tr>${sets.map(st => {
+    const sc = st.reps.filter(r => r.s != null).map(r => r.s);
+    return `<tr><td>${new Date(st.at).toLocaleTimeString('en-AU', {hour:'numeric', minute:'2-digit'})}</td><td>${esc(exName(st.mode, st.stage))}<br><small style="color:var(--quiet)">${footName(st.foot)}${st.full ? '' : ' · stopped early'}</small></td><td class="n">${st.reps.filter(r => r.p).length}/${st.reps.length}</td><td class="n">${sc.length ? Math.max(...sc) : '–'}</td></tr>`; }).join('')}</table></div>`;
+  return head + stats + modesCard + feetCard + focusCard + exCard + hl + setsCard;
+}
+function renderRecap(){
+  $('recapBody').innerHTML = recapHTML(todayStr()) + `<div class="rc-actions no-print"><button class="btn" id="recapPdf">Save as PDF</button>${navigator.share ? '<button class="btn ghost" id="recapShare">Share</button>' : ''}</div>
+    <div class="rc-foot-note no-print">On iPhone: Save as PDF opens Print. Pinch out on the preview, then share or save it to Files.</div>`;
+  $('recapPdf').onclick = printRecap;
+  if ($('recapShare')) $('recapShare').onclick = shareRecap;
+}
+function printRecap(){
+  const pa = $('printArea');
+  pa.innerHTML = `<h2>Balanced Kicking: daily recap</h2>` + recapHTML(todayStr()) + `<div class="rc-foot-note">NXTplay Smart Footy · created ${new Date().toLocaleString('en-AU')}</div>`;
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done); setTimeout(() => window.print(), 50); setTimeout(done, 60000);
+}
+async function shareRecap(){
+  const sets = loadSetLog()[todayStr()] || [], reps = sets.flatMap(st => st.reps), passed = reps.filter(r => r.p).length;
+  const sc = reps.filter(r => r.s != null).map(r => r.s), done = ((dayLog()[todayStr()] || {}).complete || []).map(dailyName);
+  const text = `Balanced Kicking recap, ${new Date().toLocaleDateString('en-AU', {weekday:'long', day:'numeric', month:'long'})}: ${sets.length} set${sets.length === 1 ? '' : 's'}, ${passed} of ${reps.length} reps passed` +
+    (sc.length ? `, best score ${Math.max(...sc)}` : '') + '.' + (done.length ? ` Completed: ${done.join(', ')}.` : '');
+  try { await navigator.share({title: 'Balanced Kicking recap', text}); } catch(e){}
+}
 function finish(){
   running = false; rec = null; keepAwake(false);
   if (demo) { clearInterval(demoTimer); demoTimer=null; }
@@ -1089,6 +1244,7 @@ function finish(){
   else $('resWarn').classList.add('hidden');
   if (!setResults.length){ show('setup'); if (interruptedByLock){ showWarn(LOCK_MSG); $('lockHelp') && ($('lockHelp').open = true); } return; }
   saveHistory(setResults);
+  saveSetLog(setResults);
   const dailyMsg = recordDaily();
   const unlocked = [checkUnlock(), dailyMsg].filter(Boolean).join(' ') || null;
   renderResults(unlocked);
@@ -1189,10 +1345,13 @@ function renderToday(){
   $('todaySummary').textContent = `${done} of ${open.length} mode${open.length === 1 ? '' : 's'} completed today`;
   try { renderAchSummary(); } catch(e){}
   const tick = on => `<i class="tk${on ? ' on' : ''}" aria-hidden="true">${on ? '✓' : ''}</i>`;
-  el.innerHTML = `<p class="note" style="margin:0 0 8px">Pass a full set at every stage on <b>both feet</b> to complete a mode for today. Ticks reset at midnight.</p>` +
+  const anySets = (loadSetLog()[todayStr()] || []).length;
+  el.innerHTML = `<button class="page-link" id="recapBtn" style="width:100%;margin:0 0 12px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z"/><path d="M14 3.5V8h4M9 12.5h6M9 16h6"/></svg><span><b>Daily recap</b><small>${anySets ? `${anySets} set${anySets === 1 ? '' : 's'} today · view, save as PDF or share` : 'Builds up as you finish sets today'}</small></span></button>` +
+    `<p class="note" style="margin:0 0 8px">Pass a full set at every stage on <b>both feet</b> to complete a mode for today. Ticks reset at midnight.</p>` +
     open.map(k => { const c = modeCompleteToday(k, d);
       return `<div class="today-row${c ? ' done' : ''}"><div class="today-head"><b>${dailyName(k)}</b>${c ? '<span class="done-pill">✓ Complete</span>' : ''}</div>` +
         dailyStages(k).map(st => `<div class="today-stage"><span>${dailyStageName(k, st)}</span><span class="feet">${tick(footDoneToday(k, st, 'R', d))} R ${tick(footDoneToday(k, st, 'L', d))} L</span></div>`).join('') + `</div>`; }).join('');
+  $('recapBtn').onclick = () => { renderRecap(); show('recap'); window.scrollTo(0, 0); };
 }
 // ---------- Achievements (from the day log; stored on this phone only) ----------
 const dayLog = () => { try { return JSON.parse(localStorage.getItem('nxtplay-plb-days') || '{}'); } catch(e){ return {}; } };
@@ -1401,6 +1560,26 @@ function renderPlot(r){
     (r.mode==='statue' ? `, held ${fmt(r.held)} s.` : `, settle ${Math.round(r.settle)} ms${r.neverSettled?' (never settled)':''}${z('settle')}, hip dip ${fmt(r.collapse)}°${z('collapse')}.`) +
     ` Samples: ${s.length} (${Math.round(s.length/tMax)} Hz).` + (r.liftAssumed ? ' No clear leg lift detected, so scoring started from the beep.' : '') + (r.maxGap ? ` Sensor data paused for ${r.maxGap.toFixed(2)} s.` : '') + (r.glitches ? ` ${r.glitches} impossible reading(s) ignored.` : '') + ` Cue: "${cueFor(r)}"`;
 }
+// Set CSV: one file per set, every rep's summary repeated on each of its sensor-trace rows (easy to filter or pivot)
+const csvQ = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+function setCSV(results){
+  const rows = ['date,time,mode,stage,level,foot,rep,pass,score,balance_lost,error,tilt_deg,wobble_deg_s,settle_ms,hip_dip_deg,feedback,t_s,up_x,up_y,up_z,tilt_from_ref_deg,rotation_rate_deg_s,linear_accel_g'];
+  const now = new Date(), date = todayStr(), time = now.toTimeString().slice(0, 5), f = (x, n) => x == null || isNaN(x) ? '' : (+x).toFixed(n);
+  results.forEach((r, i) => {
+    const mode = isKick(r.mode) ? KICK_TYPES[r.mode].name : 'Balance Basics', stage = isKick(r.mode) ? STAGES[r.stage].name : MODES[r.mode].name;
+    const head = [date, time, mode, stage, `${r.level} ${LEVELS[r.level].name}`, r.foot || S.foot, i + 1, r.pass ? 1 : 0, r.error || r.score == null ? '' : Math.round(r.score),
+      r.lost ? 1 : 0, r.error || '', f(r.tilt, 2), f(r.wobble, 1), f(r.settle, 0), f(r.collapse, 2), r.cue || ''].map(csvQ);
+    const samples = r.samples || [];
+    if (!samples.length) rows.push(head.concat(['', '', '', '', '', '', '']).join(','));
+    samples.forEach(p => rows.push(head.concat([p.t.toFixed(3), p.u[0].toFixed(5), p.u[1].toFixed(5), p.u[2].toFixed(5), (p.dev || 0).toFixed(2), p.rr.toFixed(1), p.a.toFixed(3)]).join(',')));
+  });
+  return rows.join('\n');
+}
+function setCSVName(results){
+  const r = results[0] || {}, now = new Date(), hm = `${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+  const ex = (isKick(r.mode) ? `${r.mode}-${r.stage}` : (r.mode || 'set')).toLowerCase();
+  return `balanced-kicking_${todayStr()}_${hm}_${ex}_${(r.foot || S.foot) === 'R' ? 'right' : 'left'}.csv`;
+}
 function repCSV(r){
   const rows = ['t_s,up_x,up_y,up_z,tilt_from_ref_deg,rotation_rate_deg_s,linear_accel_g'];
   (r.samples||[]).forEach(p => rows.push([p.t.toFixed(3), p.u[0].toFixed(5), p.u[1].toFixed(5), p.u[2].toFixed(5), (p.dev||0).toFixed(2), p.rr.toFixed(1), p.a.toFixed(3)].join(',')));
@@ -1511,8 +1690,8 @@ function modeInfo(mode, stage){
   }[stage];
   const measures = {
     balance:['Balance before the kick: tilt and wobble','Recoil: how quickly you re-settle after the kick','Hip dip: whether your hips sink as you kick'],
-    step:['Settle: how quickly you lock in after landing','Hip dip: whether your hips sink after landing','Tilt and wobble in the second after the kick'],
-    run:['Settle: how quickly you lock in after the plant','Hip dip: whether your hips sink after the plant','Tilt and wobble in the second after the kick']
+    step:['Settle: how quickly you lock in after the kick','Hip dip: whether your hips sink while you hold the finish','Tilt and wobble in the second after the kick'],
+    run:['Settle: how quickly you lock in after the kick','Hip dip: whether your hips sink while you hold the finish','Tilt and wobble in the second after the kick']
   }[stage].concat(T.smart ? ['Your balance at the exact moment the ball is struck','Kick rating from the ball: good, okay or bad'] : b ? ['Not ball flight: the phone only measures your balance'] : []);
   const mistakes = {
     balance:['Putting your kicking foot down to reset before the kick','Leaning back as you kick','Swinging so hard you hop on your plant foot'],
@@ -1531,7 +1710,7 @@ function analysisKind(mode, stage){ return mode==='statue' ? 'statue' : (isKick(
 function windowFor(mode, stage, level){
   if (mode==='statue') return LEVELS[level].hold + 1.0;
   if (mode==='plant') return 4.2;
-  return {balance:4.4, step:4.2, run:5.5}[stage] + (KICK_TYPES[mode].ball ? 0.3 : 0);
+  return {balance:4.4, step:5.2, run:6.5}[stage] + (KICK_TYPES[mode].ball ? 0.3 : 0);   // room for the kick and a full finish after it
 }
 function demoPhase(mode, stage){ return mode==='statue' ? 'statue' : mode==='plant' ? 'plant' : {balance:'kickbal', step:'plant', run:'run'}[stage]; }
 
@@ -1891,7 +2070,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#voiceMenu')) t
 $('phoneGuideBtn').onclick = () => openOnb(1, true);
 
 // ---------- UI wiring ----------
-function show(id){ ['setup','settings','today','achieve','live','results'].forEach(s => $(s).classList.toggle('hidden', s!==id)); $('iconbar').style.visibility = id==='setup' ? 'visible' : 'hidden'; if (id==='setup'){ enforceLocks(); syncSeg(); renderProgress(); renderModes(); renderAwakeInfo(); } if (id==='live') $('liveTip').textContent=''; }
+function show(id){ ['setup','settings','today','achieve','recap','live','results'].forEach(s => $(s).classList.toggle('hidden', s!==id)); $('iconbar').style.visibility = id==='setup' ? 'visible' : 'hidden'; if (id==='setup'){ enforceLocks(); syncSeg(); renderProgress(); renderModes(); renderAwakeInfo(); } if (id==='live') $('liveTip').textContent=''; }
 function syncSeg(){
   document.querySelectorAll('.seg[data-key]').forEach(seg => { const k=seg.dataset.key;
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(S[k])===b.dataset.v)); });
@@ -1932,6 +2111,7 @@ document.querySelectorAll('.set-tile').forEach(t => t.onclick = () => settingsVi
 $('aboutDone').onclick = () => { S.reps = 5; saveProfile(); setAboutOpen(false); };
 $('profileBtn').onclick = () => setAboutOpen(true);
 $('todayBtn').onclick = () => { renderToday(); show('today'); window.scrollTo(0, 0); };
+$('recapBack').onclick = () => { renderToday(); show('today'); window.scrollTo(0, 0); };
 $('achBtn').onclick = () => { renderAchievements(); show('achieve'); window.scrollTo(0, 0); };
 document.querySelectorAll('.page-back').forEach(b => b.onclick = () => show('setup'));
 // TEMPORARY (testing): reset button in About Me. Set SHOW_RESET to false to remove it from the live app.
@@ -1963,12 +2143,13 @@ $('fitBtn').onclick = () => { demo = false; requestMotionPermission(); initAudio
 $('stopBtn').onclick = () => { stopReq = true; try { speechSynthesis.cancel(); } catch(e){} try { currentSrc && currentSrc.stop(); } catch(e){} };
 $('againBtn').onclick = () => { selRep = 0; show('setup'); };
 $('copyBtn').onclick = async () => {
-  try { await navigator.clipboard.writeText(repCSV(setResults[selRep])); $('copyMsg').textContent='Copied to clipboard.'; }
+  try { await navigator.clipboard.writeText(setCSV(setResults)); $('copyMsg').textContent='Copied to clipboard.'; }
   catch(e){ $('copyMsg').textContent='Copy was blocked by the browser. Use Download instead.'; }
 };
 $('dlBtn').onclick = () => {
-  const b = new Blob([repCSV(setResults[selRep])], {type:'text/csv'}); const a = document.createElement('a');
-  a.href = URL.createObjectURL(b); a.download = `plb_rep${selRep+1}_${S.mode}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  const b = new Blob([setCSV(setResults)], {type:'text/csv'}); const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = setCSVName(setResults); document.body.appendChild(a); a.click(); a.remove();
+  $('copyMsg').textContent = 'Set CSV downloaded.';
 };
 try { const lv = +localStorage.getItem('nxtplay-plb-level'); if (lv>=1 && lv<=5) S.level = lv; } catch(e){}
 try { sweepUnlocks(); } catch(e){}
