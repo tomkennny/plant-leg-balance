@@ -408,7 +408,7 @@
     </div>
     <div class="note" id="copyMsg"></div>
     <div id="ballSummary" class="tip hidden-empty"></div>
-    <p class="note">Tap a rep to plot it. Score = 0.40 tilt + 0.25 wobble + 0.25 settle + 0.10 hip dip (Statue: 0.65 tilt + 0.35 wobble). Pass = score of 70 or more plus the level's tilt and settle targets.</p>
+    <p class="note">Tap a rep to plot it. Score = 0.40 tilt + 0.25 wobble + 0.25 settle + 0.10 hip dip (Statue: 0.65 tilt + 0.35 wobble; one-step and run-in kicks: 0.60 control + 0.40 wobble through the follow-through). Pass = score of 70 or more plus the level's tilt and settle targets.</p>
   </div>
   <div class="card">
     <h2>Rep trace</h2>
@@ -997,34 +997,40 @@ const sagAt = (samples, tt) => { const w = samples.filter(s => Math.abs(s.t - tt
   return w.length ? w.reduce((a,s) => a + s.sag, 0) / w.length : samples.reduce((b,s) => Math.abs(s.t-tt) < Math.abs(b.t-tt) ? s : b).sag; };
 const hipDip = (samples, t0, kick) => kick ? Math.abs(sagAt(samples, t0 + FIN_END) - sagAt(samples, t0 + FIN_START))
                                            : Math.abs(sagAt(samples, t0 + 0.3) - sagAt(samples, t0));
-// One-step and run-in kicks: step, plant, kick, then hold the finish. The kick swing and follow-through move the
-// pelvis a lot on purpose, so (like Balance Kick) the scored finish starts after the kick, not at the plant.
+// One-step and run-in kicks: step, plant, kick and follow through naturally. Nobody freezes after a kick on the run,
+// so instead of a held finish the app scores how CONTROLLED the pelvis is through contact and follow-through:
+// the intended movement (the kick swing, rising out of it, running through) is smooth, and is removed by comparing
+// each sample with a 0.3 s moving average. What is left is the jolting and wobbling that poor plant-leg balance adds.
+const MK_ZONES = {tilt:[1.5, 3, 4.5, 7], wobble:[12, 22, 32, 48]};   // provisional: calibrated on the first real run-in reps (Dec 2026)
+const MK_WIN = [0.15, 0.75];   // s after the kick: contact and follow-through
 function analyseMovingKick(samples, out, L, end){
-  // kick = biggest hip rotation-rate peak that still has a full finish window after it
-  let kk = null;
-  samples.forEach(s => { if (s.t >= 0.3 && s.t <= end - FIN_END && s.rr >= KICK_SOFT_RR && (!kk || s.rr > kk.rr)) kk = s; });
+  let kk = null;   // kick = biggest hip rotation-rate peak with the follow-through window recorded after it
+  samples.forEach(s => { if (s.t >= 0.3 && s.t <= end - MK_WIN[1] - 0.1 && s.rr >= KICK_SOFT_RR && (!kk || s.rr > kk.rr)) kk = s; });
   if (!kk){ samples.forEach(s => s.dev = angBetween(s.u, samples[0].u)); return {...out, error:'No kick detected.'}; }
   const tk = kk.t; out.kickT = tk;
-  // plant = the foot strike just before the kick (biggest accel peak in the 0.8 s before it)
-  let pk = null;
+  let pk = null;   // plant = the foot strike just before the kick
   samples.forEach((s,i) => { const prev = samples[i-1], next = samples[i+1];
     if (s.t >= tk - 0.8 && s.t <= tk + 0.1 && prev && next && s.a >= prev.a && s.a >= next.a && s.a >= PLANT_SOFT_G && (!pk || s.a > pk.a)) pk = s; });
   if (pk) out.plantT = pk.t;
-  const fin = samples.filter(s => s.t >= tk + FIN_START && s.t <= tk + FIN_END);
-  const ref = meanVec(fin.map(s => s.u)) || samples[0].u;
-  samples.forEach(s => { s.dev = angBetween(s.u, ref); s.sag = components(s.u, ref).sag; });
-  out.ref = ref; out.windowStart = tk + FIN_START; out.windowEnd = tk + FIN_END;
-  out.tilt = rms(fin.map(s => s.dev)); out.wobble = rms(fin.map(s => s.rr));
-  const band = L.tilt * 1.5; out.band = band;
-  let lastOut = tk; samples.forEach(s => { if (s.t >= tk && s.t <= tk + FIN_END && s.dev > band) lastOut = s.t; });
-  out.settle = (lastOut - tk) * 1000; out.settledT = lastOut; out.neverSettled = lastOut >= tk + FIN_END - 0.05;
-  out.collapse = hipDip(samples, tk, true);
-  // balance lost: a big lean away from the finish posture once the follow-through is over (stepping off afterwards is fine)
-  const lost = samples.find(s => s.t > tk + 0.8 && s.t <= tk + FIN_END && s.dev > LOSS_TILT + 5);
+  // smooth trends (moving averages): posture and rotation over +-0.15 s, plus rotation over +-0.05 s to drop sensor jitter
+  const movAvg = (H, get) => { const n = samples.length, outA = new Array(n); let lo = 0, hi = 0, acc = null;
+    samples.forEach((s, i) => {
+      while (hi < n && samples[hi].t <= s.t + H){ const v = get(samples[hi++]); acc = acc ? acc.map((x, k) => x + v[k]) : v.slice(); }
+      while (lo < n && samples[lo].t < s.t - H){ const v = get(samples[lo++]); acc = acc.map((x, k) => x - v[k]); }
+      outA[i] = acc.map(x => x / (hi - lo)); });
+    return outA; };
+  const uT = movAvg(0.15, s => s.u), rT = movAvg(0.15, s => [s.rr]), rS = movAvg(0.05, s => [s.rr]);
+  samples.forEach((s, i) => { s.trend = norm(uT[i]); s.dev = angBetween(s.u, s.trend); s.rrTrend = rT[i][0]; s.rrSm = rS[i][0]; });
+  const win = samples.filter(s => s.t >= tk + MK_WIN[0] && s.t <= tk + MK_WIN[1]);
+  out.ref = kk.u; out.windowStart = tk + MK_WIN[0]; out.windowEnd = tk + MK_WIN[1];
+  out.tilt = rms(win.map(s => s.dev));                     // jolting of the pelvis away from its smooth path (deg)
+  out.wobble = rms(win.map(s => s.rrSm - s.rrTrend));      // shaky rotation on top of the smooth swing (deg/s)
+  out.band = L.tilt; out.natural = true;
+  const lost = win.find(s => s.dev > 12);                  // a big sudden lurch = balance lost
   if (lost){ out.lost = true; out.lostAt = lost.t; }
-  out.subs = {tilt:subScore(out.tilt,ZONES.tilt), wobble:subScore(out.wobble,ZONES.wobble), settle:subScore(out.settle,ZONES.settle), collapse:subScore(out.collapse,ZONES.collapse)};
-  out.score = out.lost ? 0 : 0.40*out.subs.tilt + 0.25*out.subs.wobble + 0.25*out.subs.settle + 0.10*out.subs.collapse;
-  out.pass = !out.lost && out.score >= 70 && out.tilt <= L.tilt && (L.settle == null || out.settle <= L.settle);
+  out.subs = {tilt: subScore(out.tilt, MK_ZONES.tilt), wobble: subScore(out.wobble, MK_ZONES.wobble)};
+  out.score = out.lost ? 0 : 0.6*out.subs.tilt + 0.4*out.subs.wobble;
+  out.pass = !out.lost && out.score >= 70;
   return out;
 }
 function analyseBalanceKick(samples, out, L, meta={}){
@@ -1569,7 +1575,9 @@ function renderPlot(r){
   vline(r.lostAt, '#ef5b5b', false);
   if (r.ball) vline(r.ball.contactT, '#4aa3ff', true);
   const z = k => r[k]==null ? '' : ` (${zoneOf(r[k], ZONES[k])})`;
-  $('repDetail').innerHTML = r.error ? r.error :
+  $('repDetail').innerHTML = r.error ? r.error : r.natural ?
+    `Score <b>${Math.round(r.score)}</b>. Control (hip jolts away from the smooth kicking movement) ${fmt(r.tilt)}° (${zoneOf(r.tilt, MK_ZONES.tilt)}), wobble ${fmt(r.wobble,0)}°/s (${zoneOf(r.wobble, MK_ZONES.wobble)}), scored over the 0.75 s after the kick.` +
+    ` Samples: ${s.length} (${Math.round(s.length/tMax)} Hz).` + (r.maxGap ? ` Sensor data paused for ${r.maxGap.toFixed(2)} s.` : '') + ` Cue: "${cueFor(r)}"` :
     `Score <b>${Math.round(r.score)}</b>. Tilt sway ${fmt(r.tilt)}°${z('tilt')}, wobble ${fmt(r.wobble,0)}°/s${z('wobble')}` +
     (r.mode==='statue' ? `, held ${fmt(r.held)} s.` : `, settle ${Math.round(r.settle)} ms${r.neverSettled?' (never settled)':''}${z('settle')}, hip dip ${fmt(r.collapse)}°${z('collapse')}.`) +
     ` Samples: ${s.length} (${Math.round(s.length/tMax)} Hz).` + (r.liftAssumed ? ' No clear leg lift detected, so scoring started from the beep.' : '') + (r.maxGap ? ` Sensor data paused for ${r.maxGap.toFixed(2)} s.` : '') + (r.glitches ? ` ${r.glitches} impossible reading(s) ignored.` : '') + ` Cue: "${cueFor(r)}"`;
@@ -1699,13 +1707,13 @@ function modeInfo(mode, stage){
   const kickTxt = kickBase + smartNote;
   const steps = {
     balance:[`Balance on your plant leg, kicking leg pulled back${b?', footy held out in front':''}`, `On "Kick", ${kickBase.charAt(0).toLowerCase()+kickBase.slice(1)}, without putting your foot down${smartNote}`, 'Stay balanced on the plant leg for a second after the kick', b ? 'Put your foot down and collect the ball' : 'Put your foot down and relax'],
-    step:   [`Stand one big step behind your spot${b?', holding the footy':''}`, 'On "Go", step forward onto your plant leg', kickTxt, 'Stay balanced on the plant leg for a second, then step on'],
-    run:    [`Start at least three steps back${b?', holding the footy':''}`, 'On "Go", run in and plant', kickTxt, 'Stay balanced on the plant leg for a second, then run on']
+    step:   [`Stand one big step behind your spot${b?', holding the footy':''}`, 'On "Go", step forward onto your plant leg', kickTxt, 'Follow through naturally, staying tall and controlled over your plant leg, then step on. No need to freeze'],
+    run:    [`Start at least three steps back${b?', holding the footy':''}`, 'On "Go", run in and plant', kickTxt, 'Follow through naturally, staying tall and controlled over your plant leg, then run on. No need to freeze']
   }[stage];
   const measures = {
     balance:['Balance before the kick: tilt and wobble','Recoil: how quickly you re-settle after the kick','Hip dip: whether your hips sink as you kick'],
-    step:['Settle: how quickly you lock in after the kick','Hip dip: whether your hips sink while you hold the finish','Tilt and wobble in the second after the kick'],
-    run:['Settle: how quickly you lock in after the kick','Hip dip: whether your hips sink while you hold the finish','Tilt and wobble in the second after the kick']
+    step:['Control: how smoothly your hips move through contact and follow-through, without jolts or lurches','Wobble: shaky hip rotation on top of the natural kicking swing','Measured in the first 0.75 s after the kick, so a natural follow-through is not marked down'],
+    run:['Control: how smoothly your hips move through contact and follow-through, without jolts or lurches','Wobble: shaky hip rotation on top of the natural kicking swing','Measured in the first 0.75 s after the kick, so a natural follow-through is not marked down']
   }[stage].concat(T.smart ? ['Your balance at the exact moment the ball is struck','Kick rating from the ball: good, okay or bad'] : b ? ['Not ball flight: the phone only measures your balance'] : []);
   const mistakes = {
     balance:['Putting your kicking foot down to reset before the kick','Leaning back as you kick','Swinging so hard you hop on your plant foot'],
@@ -1717,7 +1725,7 @@ function modeInfo(mode, stage){
     intro:`${T.name}, ${St.name}. ` + steps.slice(0,3).join('. ') + '.',
     cue: stage==='balance' ? 'Get ready to lift, then kick when you hear Kick.' : stage==='step' ? 'Get ready: one step, plant, kick, and stick it.' : 'Get ready: run in, plant, kick, and stick it.',
     short:'Get ready.', go: stage==='balance' ? 'Lift' : 'Go',
-    hold: stage==='balance' ? 'Balance, kick on the cue, stay balanced a second' : stage==='step' ? 'One step, plant, kick, stick it, step on' : 'Run in, plant, kick, stick it, run on'
+    hold: stage==='balance' ? 'Balance, kick on the cue, stay balanced a second' : stage==='step' ? 'One step, plant, kick, follow through, step on' : 'Run in, plant, kick, follow through, run on'
   };
 }
 function analysisKind(mode, stage){ return mode==='statue' ? 'statue' : (isKick(mode) && stage==='balance') ? 'balkick' : 'plant'; }
