@@ -174,6 +174,7 @@
   .done-badge{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;background:var(--ok,#2fbf71);color:#03210f;font-size:10.5px;font-weight:800;line-height:1;padding:4px 7px;border-radius:99px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
   .mode-card.complete{border-color:var(--ok,#2fbf71)}
   .st-done{color:var(--ok,#2fbf71);font-weight:800}
+  .vm-loading{font-size:11px;font-weight:500;opacity:.65}
   /* minimised mode tiles: only the selected mode shows its full tile */
   .mode-card.mini{padding:8px 12px}
   .mode-card.mini .mode-head{align-items:center}
@@ -608,14 +609,26 @@ function clipIds(text){
     if (m){ ids.push(m[1] === 'Score' ? 'score' : 'best-score', 'n'+m[2]); } else ids.push(slug(sn)); });
   return ids;
 }
+// Coach voices: every coach is listed straight away; each pack (about 6-7 MB) downloads in the background,
+// the chosen coach first, then the others one at a time. A coach picked while still loading starts downloading at once.
+const packName = file => file.replace('voice-pack-','').replace('.json','').replace(/^./, c => c.toUpperCase());
+function loadPack(P){
+  if (!P || !P.file) return Promise.resolve(true);
+  if (P.ready) return P.ready;
+  P.ready = (async () => {
+    try { const r = await fetch(P.file, {cache:'no-cache'}); if (!r.ok) throw new Error(r.status); const m = await r.json();
+          P.bundle = m.clips || {}; P.ids = new Set(Object.keys(P.bundle)); P.loading = false; return true; }
+    catch(e){ P.loading = false; P.failed = true; if (PACKS[P.name] === P) delete PACKS[P.name]; if (VOICE === P) pickVoice(); return false; }
+    finally { renderVoiceInfo(); if (VOICE === P && !P.failed && audio) loadVoiceBuffers(); }
+  })();
+  return P.ready;
+}
 async function loadVoiceManifest(){
   PACKS = {};
-  for (const file of PACK_FILES){
-    try { const r = await fetch(file, {cache:'no-cache'}); if (!r.ok) continue; const m = await r.json();
-          const fallback = file.replace('voice-pack-','').replace('.json','').replace(/^./, c => c.toUpperCase());
-          const name = m.voice || fallback;
-          PACKS[name] = {name, file, bundle: m.clips || {}, ids: new Set(Object.keys(m.clips || {})), bufs: {}}; } catch(e){}
-  }
+  PACK_FILES.forEach(file => { const name = packName(file); PACKS[name] = {name, file, loading: true, ids: new Set(), bufs: {}}; });
+  pickVoice(); renderVoiceInfo();
+  const order = Object.values(PACKS).sort((a, b) => (b === VOICE) - (a === VOICE));
+  for (const P of order) await loadPack(P);
   if (!Object.keys(PACKS).length){   // older layout: a voice/ folder of clips plus voice/manifest.json
     try { const r = await fetch('voice/manifest.json', {cache:'no-cache'}); if (r.ok){ const m = await r.json(); const name = m.voice || 'Nick';
           PACKS[name] = {name, ext: m.format || 'mp3', ids: new Set(m.ids || []), bufs: {}}; } } catch(e){}
@@ -685,6 +698,7 @@ async function sayNow(text, g, onStart){
   const V = VOICE;
   const halted = () => stopReq && (running || fitRunning) || (g != null && g !== sayGen);
   if (halted()) return;
+  if (V && V.loading){ try { await withTimeout(loadPack(V), 15000); } catch(e){} if (halted()) return; }   // coach pack still downloading
   if (!(V && audio)) return sayDevice(text, onStart);
   for (const sn of sentences(text)){
     if (halted()) return;
@@ -703,7 +717,7 @@ function renderVoiceQuick(){
   const names = Object.keys(PACKS), cur = VOICE ? VOICE.name : 'device';
   $('voiceQuickLabel').textContent = (cur === 'device' ? 'Phone' : cur) + ' ▾';
   $('voiceMenu').innerHTML = '<div class="vm-title">Coach voice</div>' + names.concat(['device']).map(n =>
-    `<button role="menuitemradio" aria-checked="${cur===n}" data-voice="${n}" class="${cur===n?'on':''}">${n === 'device' ? 'Phone voice' : n}${cur===n ? ' ✓' : ''}</button>`).join('');
+    `<button role="menuitemradio" aria-checked="${cur===n}" data-voice="${n}" class="${cur===n?'on':''}">${n === 'device' ? 'Phone voice' : n}${n !== 'device' && PACKS[n].loading ? ' <small class="vm-loading">loading…</small>' : ''}${cur===n ? ' ✓' : ''}</button>`).join('');
   $('voiceMenu').querySelectorAll('[data-voice]').forEach(btn => btn.onclick = e => { e.stopPropagation(); chooseVoice(btn.dataset.voice); toggleVoiceMenu(false); });
 }
 function chooseVoice(v){
@@ -721,7 +735,7 @@ function chooseVoice(v){
   initAudio(true);
   const V = VOICE, line = 'Rep 1. Get ready to lift.';
   if (!V) return;
-  Promise.all(clipIds(line).map(id => getBuf(V, id))).then(() => { if (VOICE === V) return say(line); })
+  loadPack(V).then(() => Promise.all(clipIds(line).map(id => getBuf(V, id)))).then(() => { if (VOICE === V) return say(line); })
     .finally(() => { if (VOICE === V) loadVoiceBuffers(); });
 }
 function toggleVoiceMenu(open){
@@ -736,7 +750,7 @@ function renderVoiceInfo(){
   if (!names.length){ el.innerHTML = 'Phone voice (no coach voice packs found on this site).'; return; }
   const cur = VOICE ? VOICE.name : 'device';
   el.innerHTML = `<div class="seg voice-seg">` +
-    names.map(n => `<button data-voice="${n}" class="${cur===n?'on':''}">${n}</button>`).join('') +
+    names.map(n => `<button data-voice="${n}" class="${cur===n?'on':''}">${n}${PACKS[n].loading ? ' <small class="vm-loading">loading…</small>' : ''}</button>`).join('') +
     `<button data-voice="device" class="${cur==='device'?'on':''}">Phone voice</button></div>`;
   el.querySelectorAll('[data-voice]').forEach(btn => btn.onclick = () => chooseVoice(btn.dataset.voice));
 }
